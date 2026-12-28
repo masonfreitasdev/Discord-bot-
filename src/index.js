@@ -1,0 +1,269 @@
+require("dotenv").config();
+const fs = require("node:fs");
+const path = require("node:path");
+const {
+  Client, GatewayIntentBits, Partials, Events, EmbedBuilder, ActionRowBuilder,
+  ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, ModalBuilder, TextInputBuilder,
+  TextInputStyle, ChannelType, PermissionFlagsBits
+} = require("discord.js");
+
+if (!process.env.DISCORD_TOKEN) {
+  console.error("Missing DISCORD_TOKEN. Copy .env.example to .env and configure it.");
+  process.exit(1);
+}
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  partials: [Partials.Channel]
+});
+const DATA_FILE = path.join(__dirname, "..", "data.json");
+const BRAND = Number.parseInt(process.env.BRAND_COLOR || "0B1F3A", 16);
+const BRAND_NAME = "South Florida Roleplay";
+
+function loadData() {
+  try { return JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); }
+  catch { return { settings: {}, tickets: {}, applications: {}, warnings: {}, modlogs: [], ranks: {} }; }
+}
+let db = loadData();
+function saveData() {
+  fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
+}
+function settings(guildId) {
+  db.settings[guildId] ||= {};
+  return db.settings[guildId];
+}
+function embed(title, description, color = BRAND) {
+  return new EmbedBuilder().setColor(color).setTitle(title).setDescription(description).setFooter({ text: BRAND_NAME }).setTimestamp();
+}
+function staffCheck(interaction) {
+  const configured = settings(interaction.guildId).staffRole;
+  return interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
+    interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) ||
+    (configured && interaction.member?.roles?.cache?.has(configured));
+}
+function modCheck(interaction) {
+  return interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
+    interaction.memberPermissions?.has(PermissionFlagsBits.BanMembers) ||
+    interaction.memberPermissions?.has(PermissionFlagsBits.KickMembers) ||
+    interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages);
+}
+async function deny(interaction, message = "You don't have permission to use this staff tool.") {
+  return interaction.reply({ embeds: [embed("Access Denied", message, 0xC0392B)], ephemeral: true });
+}
+async function logAction(guild, action, target, reason, moderator) {
+  const record = { id: Date.now().toString(36), guildId: guild.id, action, target: target?.id || target, targetTag: target?.tag || target?.user?.tag || "Unknown", reason: reason || "No reason provided", moderator: moderator.tag, at: new Date().toISOString() };
+  db.modlogs.unshift(record);
+  db.modlogs = db.modlogs.slice(0, 500);
+  saveData();
+  const channelId = settings(guild.id).logChannel || process.env.MOD_LOG_CHANNEL_ID;
+  const channel = channelId && guild.channels.cache.get(channelId);
+  if (channel?.isTextBased()) channel.send({ embeds: [embed("Staff / Moderation Log", `**Action:** ${action}\n**Target:** <@${record.target}> (${record.targetTag})\n**Staff:** <@${moderator.id}>\n**Reason:** ${record.reason}\n**Record:** ${record.id}`)] }).catch(()=>{});
+}
+function ticketTypeLabel(type) {
+  return ({ support: "Support", report: "Staff Report", department: "Department Inquiry", appeal: "Ban Appeal" })[type] || type;
+}
+async function createTicket(interaction, type) {
+  const existing = Object.values(db.tickets).find(t => t.guildId === interaction.guildId && t.userId === interaction.user.id && t.status === "open");
+  if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>`, ephemeral: true });
+  const safeName = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 18) || "member";
+  const channel = await interaction.guild.channels.create({
+    name: `${type}-${safeName}`,
+    type: ChannelType.GuildText,
+    topic: `Ticket owner ${interaction.user.id} | Category: ${ticketTypeLabel(type)}`,
+    permissionOverwrites: [
+      { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+      { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] },
+      ...(settings(interaction.guildId).staffRole ? [{ id: settings(interaction.guildId).staffRole, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }] : [])
+    ]
+  });
+  db.tickets[channel.id] = { guildId: interaction.guildId, channelId: channel.id, userId: interaction.user.id, type, status: "open", claimedBy: null, createdAt: new Date().toISOString() };
+  saveData();
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("ticket_claim_btn").setLabel("Claim Ticket").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId("ticket_close_btn").setLabel("Close Ticket").setStyle(ButtonStyle.Danger)
+  );
+  await channel.send({ content: `<@${interaction.user.id}> ${settings(interaction.guildId).staffRole ? `<@&${settings(interaction.guildId).staffRole}>` : "Staff"}`, embeds: [embed(`${ticketTypeLabel(type)} Ticket`, "Please explain your request clearly. A staff member will assist you here.\n\n**Ticket owner:** <@" + interaction.user.id + ">")], components: [row] });
+  return interaction.reply({ content: `Ticket created: <#${channel.id}>`, ephemeral: true });
+}
+async function closeTicket(interaction) {
+  const ticket = db.tickets[interaction.channelId];
+  if (!ticket || ticket.status !== "open") return interaction.reply({ content: "This channel isn't an open bot ticket.", ephemeral: true });
+  if (interaction.user.id !== ticket.userId && !staffCheck(interaction)) return deny(interaction, "Only the ticket owner or configured staff can close this ticket.");
+  await interaction.reply({ embeds: [embed("Ticket Closing", "Saving the transcript and closing this ticket…")], ephemeral: true });
+  try {
+    const messages = await interaction.channel.messages.fetch({ limit: 100 });
+    const transcript = [...messages.values()].reverse().map(m => `[${m.createdAt.toISOString()}] ${m.author.tag}: ${m.content}`).join("\n");
+    const transcriptFile = Buffer.from(transcript || "No messages recorded.");
+    const logChannel = settings(interaction.guildId).logChannel && interaction.guild.channels.cache.get(settings(interaction.guildId).logChannel);
+    if (logChannel?.isTextBased()) await logChannel.send({ embeds: [embed("Ticket Transcript", `**Ticket:** ${interaction.channel.name}\n**Owner:** <@${ticket.userId}>\n**Closed by:** <@${interaction.user.id}>\n**Category:** ${ticketTypeLabel(ticket.type)}`)], files: [{ attachment: transcriptFile, name: `transcript-${interaction.channel.id}.txt` }] });
+  } catch (e) { console.error("Transcript error:", e); }
+  ticket.status = "closed"; ticket.closedAt = new Date().toISOString(); ticket.closedBy = interaction.user.id; saveData();
+  await interaction.channel.send({ embeds: [embed("Ticket Closed", "This ticket has been closed. It will be removed in a few seconds.") ] });
+  setTimeout(() => interaction.channel.delete("Ticket closed").catch(()=>{}), 5000);
+}
+function applicationModal(type) {
+  const modal = new ModalBuilder().setCustomId(`apply:${type}`).setTitle(`${type} Application`);
+  const fields = [
+    ["experience", "RP / department experience", "Describe your relevant experience.", TextInputStyle.Paragraph],
+    ["why", "Why do you want to join?", "Tell us why you're applying.", TextInputStyle.Paragraph],
+    ["availability", "Availability / timezone", "When are you usually available?", TextInputStyle.Short],
+    ["scenario", "Scenario / judgment question", "How would you handle a challenging RP situation?", TextInputStyle.Paragraph],
+    ["additional", "Anything else?", "Optional extra information.", TextInputStyle.Paragraph]
+  ];
+  for (const [id, label, placeholder, style] of fields) {
+    const input = new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder).setStyle(style).setRequired(id !== "additional").setMaxLength(1000);
+    modal.addComponents(new ActionRowBuilder().addComponents(input));
+  }
+  return modal;
+}
+client.once(Events.ClientReady, c => console.log(`Ready as ${c.user.tag}. South Florida RP bot online.`));
+client.on(Events.InteractionCreate, async interaction => {
+  try {
+    if (interaction.isStringSelectMenu() && interaction.customId === "ticket_select") return createTicket(interaction, interaction.values[0]);
+    if (interaction.isStringSelectMenu() && interaction.customId === "application_select") return interaction.showModal(applicationModal(interaction.values[0]));
+    if (interaction.isButton() && interaction.customId === "ticket_claim_btn") {
+      const t = db.tickets[interaction.channelId];
+      if (!t || t.status !== "open") return interaction.reply({ content: "Ticket is no longer open.", ephemeral: true });
+      if (!staffCheck(interaction)) return deny(interaction);
+      t.claimedBy = interaction.user.id; saveData();
+      return interaction.reply({ embeds: [embed("Ticket Claimed", `This ticket is now being handled by <@${interaction.user.id}>.`)] });
+    }
+    if (interaction.isButton() && interaction.customId === "ticket_close_btn") return closeTicket(interaction);
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("apply:")) {
+      const type = interaction.customId.split(":")[1];
+      const id = `SFRP-${Date.now().toString(36).toUpperCase()}`;
+      const answers = Object.fromEntries(["experience","why","availability","scenario","additional"].map(k=>[k,interaction.fields.getTextInputValue(k)]));
+      db.applications[id] = { id, guildId: interaction.guildId, userId: interaction.user.id, type, answers, status: "pending", submittedAt: new Date().toISOString() }; saveData();
+      const reviewChannel = settings(interaction.guildId).applicationChannel && interaction.guild.channels.cache.get(settings(interaction.guildId).applicationChannel);
+      if (reviewChannel?.isTextBased()) await reviewChannel.send({ embeds: [embed(`New ${type} Application`, `**ID:** ${id}\n**Applicant:** <@${interaction.user.id}>\n**Status:** Pending\n\n**Experience**\n${answers.experience}\n\n**Why join**\n${answers.why}\n\n**Availability**\n${answers.availability}\n\n**Scenario**\n${answers.scenario}\n\n**Additional**\n${answers.additional || "None"}\n\nUse /application-review with this ID.`)] });
+      return interaction.reply({ embeds: [embed("Application Submitted", `Your **${type}** application has been received.\n**Reference:** ${id}\n\nStaff will review it. Please be patient.`)], ephemeral: true });
+    }
+    if (!interaction.isChatInputCommand()) return;
+    const { commandName: cmd } = interaction;
+    if (["ticket-close","ticket-add","ticket-remove","ticket-claim"].includes(cmd)) {
+      const t = db.tickets[interaction.channelId];
+      if (!t || t.status !== "open") return interaction.reply({ content: "Use this command inside an open ticket.", ephemeral: true });
+      if (!staffCheck(interaction) && !(cmd === "ticket-close" && interaction.user.id === t.userId)) return deny(interaction);
+    }
+    if (cmd === "ticket") {
+      const menu = new StringSelectMenuBuilder().setCustomId("ticket_select").setPlaceholder("Choose a ticket category").addOptions(
+        { label:"Support", value:"support", description:"General server support" },
+        { label:"Staff Report", value:"report", description:"Privately report a staff or community concern" },
+        { label:"Department Inquiry", value:"department", description:"Questions about departments" },
+        { label:"Ban Appeal", value:"appeal", description:"Request a ban review" }
+      );
+      return interaction.reply({ embeds: [embed("South Florida RP | Support Center", "Select a category below to open a private ticket.\n\nPlease be respectful, provide useful details, and do not open duplicate tickets.")], components: [new ActionRowBuilder().addComponents(menu)] });
+    }
+    if (cmd === "ticket-close") return closeTicket(interaction);
+    if (cmd === "ticket-add" || cmd === "ticket-remove") {
+      const user = interaction.options.getUser("user");
+      await interaction.channel.permissionOverwrites.edit(user.id, cmd === "ticket-add" ? { ViewChannel:true, SendMessages:true, ReadMessageHistory:true } : { ViewChannel:false });
+      return interaction.reply({ embeds: [embed("Ticket Updated", cmd === "ticket-add" ? `Added <@${user.id}> to this ticket.` : `Removed <@${user.id}> from this ticket.`)] });
+    }
+    if (cmd === "ticket-claim") {
+      const t = db.tickets[interaction.channelId]; t.claimedBy = interaction.user.id; saveData();
+      return interaction.reply({ embeds: [embed("Ticket Claimed", `<@${interaction.user.id}> is handling this ticket.`)] });
+    }
+    if (["ban","kick","timeout","warn","warnings","clear","lock","unlock"].includes(cmd) && !modCheck(interaction)) return deny(interaction, "You need the appropriate Discord moderation permission.");
+    if (cmd === "ban" || cmd === "kick" || cmd === "timeout") {
+      const user = interaction.options.getUser("user"), reason = interaction.options.getString("reason") || "No reason provided";
+      const member = await interaction.guild.members.fetch(user.id).catch(()=>null);
+      if (member && member.id === interaction.user.id) return interaction.reply({ content:"You cannot moderate yourself.", ephemeral:true });
+      if (member && !member.moderatable && !interaction.memberPermissions.has(PermissionFlagsBits.Administrator)) return interaction.reply({ content:"Discord role hierarchy prevents this action.", ephemeral:true });
+      if (cmd === "ban") await interaction.guild.members.ban(user.id, { reason });
+      if (cmd === "kick") { if (!member) return interaction.reply({ content:"Member is not currently in the server.", ephemeral:true }); await member.kick(reason); }
+      if (cmd === "timeout") { if (!member) return interaction.reply({ content:"Member is not currently in the server.", ephemeral:true }); await member.timeout(interaction.options.getInteger("minutes")*60000, reason); }
+      await logAction(interaction.guild, cmd, user, reason, interaction.user);
+      return interaction.reply({ embeds: [embed("Moderation Action", `**Action:** ${cmd}\n**Member:** <@${user.id}>\n**Reason:** ${reason}`)] });
+    }
+    if (cmd === "warn") {
+      const user = interaction.options.getUser("user"), reason = interaction.options.getString("reason");
+      db.warnings[user.id] ||= []; db.warnings[user.id].push({ reason, moderator:interaction.user.id, at:new Date().toISOString() }); saveData();
+      await logAction(interaction.guild,"warn",user,reason,interaction.user);
+      return interaction.reply({ embeds:[embed("Warning Issued", `<@${user.id}> has been warned.\n**Reason:** ${reason}`)] });
+    }
+    if (cmd === "warnings") {
+      const user = interaction.options.getUser("user"), list = db.warnings[user.id] || [];
+      return interaction.reply({ embeds:[embed(`Warnings for ${user.tag}`, list.length ? list.slice(-10).map((w,i)=>`**${i+1}.** ${w.reason} — <@${w.moderator}> (${new Date(w.at).toLocaleDateString()})`).join("\n") : "No recorded warnings.")], ephemeral:true });
+    }
+    if (cmd === "clear") {
+      const amount = interaction.options.getInteger("amount");
+      const deleted = await interaction.channel.bulkDelete(amount, true);
+      await logAction(interaction.guild,"clear",interaction.channel,`Deleted ${deleted.size} messages`,interaction.user);
+      return interaction.reply({ content:`Deleted ${deleted.size} recent messages.`, ephemeral:true });
+    }
+    if (cmd === "lock" || cmd === "unlock") {
+      await interaction.channel.permissionOverwrites.edit(interaction.guild.roles.everyone.id, { SendMessages:cmd === "lock" ? false : null });
+      await logAction(interaction.guild,cmd,interaction.channel,cmd === "lock" ? "Channel locked" : "Channel unlocked",interaction.user);
+      return interaction.reply({ embeds:[embed("Channel Updated", cmd === "lock" ? "This channel is now locked for @everyone." : "This channel is now unlocked for @everyone.")] });
+    }
+    if (cmd === "modlogs") {
+      if (!staffCheck(interaction) && !modCheck(interaction)) return deny(interaction);
+      const user = interaction.options.getUser("user"), rows = db.modlogs.filter(x=>x.guildId===interaction.guildId && (!user || x.target===user.id)).slice(0,10);
+      return interaction.reply({ embeds:[embed("Recent Moderation Logs", rows.length ? rows.map(x=>`**${x.action}** | <@${x.target}> | <@${x.moderator}>\n${x.reason} | ${x.id}`).join("\n\n") : "No records found.")], ephemeral:true });
+    }
+    if (cmd === "application-panel") {
+      if (!staffCheck(interaction)) return deny(interaction);
+      const menu = new StringSelectMenuBuilder().setCustomId("application_select").setPlaceholder("Choose a position to apply for").addOptions(
+        {label:"Police Officer",value:"Police Officer"},{label:"SWAT",value:"SWAT"},{label:"Dispatch",value:"Dispatch"},{label:"Staff Team",value:"Staff Team"}
+      );
+      return interaction.reply({ embeds:[embed("South Florida RP | Applications", "Select a role below to start your application. All submissions are reviewed by the appropriate staff team.")], components:[new ActionRowBuilder().addComponents(menu)] });
+    }
+    if (cmd === "application-review" || cmd === "application-accept" || cmd === "application-deny") {
+      if (!staffCheck(interaction)) return deny(interaction);
+      const id = interaction.options.getString("id"), app = db.applications[id];
+      if (!app || app.guildId !== interaction.guildId) return interaction.reply({ content:"Application ID not found.", ephemeral:true });
+      if (cmd === "application-review") return interaction.reply({ embeds:[embed(`Application ${id}`, `**Applicant:** <@${app.userId}>\n**Position:** ${app.type}\n**Status:** ${app.status}\n\n**Experience**\n${app.answers.experience}\n\n**Why join**\n${app.answers.why}\n\n**Availability**\n${app.answers.availability}\n\n**Scenario**\n${app.answers.scenario}\n\n**Additional**\n${app.answers.additional || "None"}`)], ephemeral:true });
+      if (app.status !== "pending") return interaction.reply({ content:`This application was already ${app.status}.`, ephemeral:true });
+      if (cmd === "application-accept") {
+        app.status="accepted"; app.reviewedBy=interaction.user.id; app.reviewedAt=new Date().toISOString(); app.notes=interaction.options.getString("notes")||"";
+        const roleId=settings(interaction.guildId).departmentRole;
+        if(roleId) await interaction.guild.members.fetch(app.userId).then(m=>m.roles.add(roleId,"Application accepted")).catch(()=>{});
+        await interaction.guild.members.fetch(app.userId).then(m=>m.send({embeds:[embed("Application Accepted", `Your **${app.type}** application for South Florida RP has been accepted. Please contact staff for next steps.`)]})).catch(()=>{});
+      } else {
+        app.status="denied"; app.reviewedBy=interaction.user.id; app.reviewedAt=new Date().toISOString(); app.reason=interaction.options.getString("reason");
+        await interaction.guild.members.fetch(app.userId).then(m=>m.send({embeds:[embed("Application Update", `Your **${app.type}** application was not accepted at this time.\n**Feedback:** ${app.reason}` ,0xC0392B)]})).catch(()=>{});
+      }
+      saveData(); await logAction(interaction.guild,cmd,app.userId,app.status,interaction.user);
+      return interaction.reply({ embeds:[embed("Application Updated", `Application ${id} marked **${app.status}**.`)] });
+    }
+    if (cmd === "promote" || cmd === "demote") {
+      if (!staffCheck(interaction)) return deny(interaction);
+      const user=interaction.options.getUser("user"), rank=interaction.options.getString("rank");
+      db.ranks[user.id]={rank,updatedBy:interaction.user.id,updatedAt:new Date().toISOString()}; saveData();
+      await logAction(interaction.guild,cmd,user,cmd==="demote" ? interaction.options.getString("reason") : `New rank: ${rank}`,interaction.user);
+      await interaction.guild.members.fetch(user.id).then(m=>m.send({embeds:[embed(cmd==="promote"?"Department Promotion":"Department Rank Update",`Your recorded department rank is now **${rank}**.`)]})).catch(()=>{});
+      return interaction.reply({embeds:[embed("Rank Updated",`<@${user.id}> has been recorded as **${rank}**.`)]});
+    }
+    if (cmd === "setup") {
+      if (!interaction.memberPermissions.has(PermissionFlagsBits.Administrator) && !interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) return deny(interaction);
+      const s=settings(interaction.guildId);
+      for(const [key,name] of [["logChannel","log-channel"],["applicationChannel","application-channel"],["staffRole","staff-role"],["departmentRole","department-role"]]) { const v=interaction.options.get(name); if(v) s[key]=v.id; }
+      saveData();
+      return interaction.reply({embeds:[embed("Setup Saved","Configuration updated. Set a staff role to enable ticket claiming and application administration.")],ephemeral:true});
+    }
+    if (cmd === "embed" || cmd === "announce") {
+      if (!staffCheck(interaction)) return deny(interaction);
+      const title=interaction.options.getString("title"), message=interaction.options.getString("message");
+      const colorText=cmd==="embed" ? interaction.options.getString("color") : null;
+      const color=colorText && /^[0-9A-Fa-f]{6}$/.test(colorText) ? Number.parseInt(colorText,16) : BRAND;
+      const card=embed(title,message,color);
+      const target=cmd==="announce" ? interaction.options.getChannel("channel") || interaction.channel : interaction.channel;
+      await target.send({embeds:[card]});
+      return interaction.reply({content:`Embed published in <#${target.id}>.`,ephemeral:true});
+    }
+    if (cmd === "userinfo") {
+      const user=interaction.options.getUser("user")||interaction.user, member=await interaction.guild.members.fetch(user.id).catch(()=>null), rank=db.ranks[user.id]?.rank||"Not recorded";
+      return interaction.reply({embeds:[embed(`Member Information | ${user.tag}`, `**User:** <@${user.id}>\n**ID:** ${user.id}\n**Account created:** <t:${Math.floor(user.createdTimestamp/1000)}:D>\n**Joined server:** ${member ? `<t:${Math.floor(member.joinedTimestamp/1000)}:D>` : "Not in server"}\n**Department rank:** ${rank}\n**Warnings:** ${(db.warnings[user.id]||[]).length}`)]});
+    }
+    if (cmd === "help") {
+      const help=[["/ticket","Post ticket panel"],["/ticket-close","Close ticket and transcript"],["/ticket-add","Add member to ticket"],["/ticket-remove","Remove member from ticket"],["/ticket-claim","Claim ticket"],["/ban","Ban member"],["/kick","Kick member"],["/timeout","Timeout member"],["/warn","Issue warning"],["/warnings","View warnings"],["/clear","Bulk-delete messages"],["/lock","Lock channel"],["/unlock","Unlock channel"],["/modlogs","View moderation logs"],["/application-panel","Post applications"],["/application-review","Review application"],["/application-accept","Accept application"],["/application-deny","Deny application"],["/promote","Record promotion"],["/demote","Record demotion"],["/setup","Configure bot"],["/embed","Publish custom embed"],["/announce","Publish announcement"],["/userinfo","Member information"],["/help","Show command list"]];
+      return interaction.reply({embeds:[embed("South Florida RP | Bot Command Guide",help.map(([c,d])=>`**${c}** — ${d}`).join("\n"))],ephemeral:true});
+    }
+  } catch (error) {
+    console.error("Interaction error:",error);
+    const message="Something went wrong while handling that command. Check bot permissions and logs.";
+    if(interaction.replied||interaction.deferred) await interaction.followUp({content:message,ephemeral:true}).catch(()=>{});
+    else await interaction.reply({content:message,ephemeral:true}).catch(()=>{});
+  }
+});
+client.login(process.env.DISCORD_TOKEN);
