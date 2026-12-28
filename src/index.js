@@ -364,13 +364,42 @@ client.on(Events.InteractionCreate, async interaction => {
       saveData(); await logAction(interaction.guild,cmd,app.userId,app.status,interaction.user);
       return interaction.reply({ embeds:[embed("Application Updated", `Application ${id} marked **${app.status}**.`)] });
     }
-    if (cmd === "promote" || cmd === "demote") {
+    if (cmd === "promote") {
       if (!staffCheck(interaction)) return deny(interaction);
-      const user=interaction.options.getUser("user"), rank=interaction.options.getString("rank");
-      db.ranks[user.id]={rank,updatedBy:interaction.user.id,updatedAt:new Date().toISOString()}; saveData();
-      await logAction(interaction.guild,cmd,user,cmd==="demote" ? interaction.options.getString("reason") : `New rank: ${rank}`,interaction.user);
-      await interaction.guild.members.fetch(user.id).then(m=>m.send({embeds:[embed(cmd==="promote"?"Department Promotion":"Department Rank Update",`Your recorded department rank is now **${rank}**.`)]})).catch(()=>{});
-      return interaction.reply({embeds:[embed("Rank Updated",`<@${user.id}> has been recorded as **${rank}**.`)]});
+      const user = interaction.options.getUser("user");
+      const role = interaction.options.getRole("role");
+      const reason = interaction.options.getString("reason");
+      if (role.id === interaction.guild.id || role.managed) return interaction.reply({ content: "That role cannot be assigned manually. Please select a normal department role.", ephemeral: true });
+      const member = await interaction.guild.members.fetch(user.id).catch(() => null);
+      if (!member) return interaction.reply({ content: "That member is not in this server.", ephemeral: true });
+      const botMember = interaction.guild.members.me;
+      if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles) || role.position >= botMember.roles.highest.position) {
+        return interaction.reply({ content: "I cannot assign that role. Give the bot Manage Roles permission and move its highest role above the selected department role.", ephemeral: true });
+      }
+      try {
+        await member.roles.add(role, "Department promotion by " + interaction.user.tag + ": " + reason);
+      } catch (error) {
+        console.error("Promotion role assignment failed:", error);
+        return interaction.reply({ content: "The promotion role could not be assigned. Check the bot's Manage Roles permission and role hierarchy. No promotion record was saved.", ephemeral: true });
+      }
+      const rank = role.name;
+      db.ranks[user.id] = { rank, roleId: role.id, updatedBy: interaction.user.id, updatedAt: new Date().toISOString(), reason };
+      saveData();
+      await logAction(interaction.guild, "promote", user, "Promoted to " + rank + ". Reason: " + reason, interaction.user);
+      const announcement = embed("Department Promotion", "<@" + user.id + "> has been promoted!\n\n**New rank:** " + rank + "\n**Promoted by:** <@" + interaction.user.id + ">\n**Reason:** " + reason);
+      await interaction.channel.send({ embeds: [announcement], allowedMentions: { users: [user.id, interaction.user.id] } });
+      await member.send({ embeds: [embed("Congratulations on Your Promotion!", "Your department promotion has been recorded.\n\n**New rank:** " + rank + "\n**Promoted by:** " + interaction.user.tag + "\n**Reason:** " + reason)] }).catch(() => {});
+      return interaction.reply({ content: "Successfully promoted <@" + user.id + ">, assigned **" + role.name + "**, and posted the announcement.", ephemeral: true });
+    }
+    if (cmd === "demote") {
+      if (!staffCheck(interaction)) return deny(interaction);
+      const user = interaction.options.getUser("user"), rank = interaction.options.getString("rank");
+      const reason = interaction.options.getString("reason");
+      db.ranks[user.id] = { rank, updatedBy: interaction.user.id, updatedAt: new Date().toISOString(), reason };
+      saveData();
+      await logAction(interaction.guild, "demote", user, reason + " (New recorded rank: " + rank + ")", interaction.user);
+      await interaction.guild.members.fetch(user.id).then(m => m.send({ embeds: [embed("Department Rank Update", "Your recorded department rank is now **" + rank + "**.\n**Reason:** " + reason)] })).catch(() => {});
+      return interaction.reply({ embeds: [embed("Rank Updated", "<@" + user.id + "> has been recorded as **" + rank + "**.\n**Reason:** " + reason)] });
     }
     if (cmd === "setup") {
       if (!interaction.memberPermissions.has(PermissionFlagsBits.Administrator) && !interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) return deny(interaction);
