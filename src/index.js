@@ -21,9 +21,10 @@ const BRAND_NAME = "South Florida Roleplay";
 
 function loadData() {
   try { return JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); }
-  catch { return { settings: {}, tickets: {}, applications: {}, warnings: {}, modlogs: [], ranks: {} }; }
+  catch { return { settings: {}, tickets: {}, applications: {}, warnings: {}, modlogs: [], ranks: {}, duty: {}, reports: [], complaints: [], loaRequests: [] }; }
 }
 let db = loadData();
+db.duty ||= {}; db.reports ||= []; db.complaints ||= []; db.loaRequests ||= {};
 function saveData() {
   fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
 }
@@ -188,6 +189,94 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (!interaction.isChatInputCommand()) return;
     const { commandName: cmd } = interaction;
+
+    if (cmd === "onduty") {
+      db.duty[interaction.guildId] ||= {};
+      if (db.duty[interaction.guildId][interaction.user.id]) return interaction.reply({ content: "You are already marked on duty.", ephemeral: true });
+      db.duty[interaction.guildId][interaction.user.id] = { startedAt: new Date().toISOString(), username: interaction.user.tag };
+      saveData();
+      return interaction.reply({ embeds: [embed("Duty Status Updated", "You are now **ON DUTY**.\nStarted: <t:" + Math.floor(Date.now()/1000) + ":t>")], ephemeral: true });
+    }
+    if (cmd === "offduty") {
+      const active = db.duty[interaction.guildId]?.[interaction.user.id];
+      if (!active) return interaction.reply({ content: "You are not currently marked on duty.", ephemeral: true });
+      const minutes = Math.max(0, Math.round((Date.now() - Date.parse(active.startedAt)) / 60000));
+      delete db.duty[interaction.guildId][interaction.user.id];
+      saveData();
+      return interaction.reply({ embeds: [embed("Duty Status Updated", "You are now **OFF DUTY**.\nSession length: **" + minutes + " minutes**.")] , ephemeral: true });
+    }
+    if (cmd === "status") {
+      const active = Object.entries(db.duty[interaction.guildId] || {});
+      const names = await Promise.all(active.slice(0, 20).map(async ([id, data]) => {
+        const member = await interaction.guild.members.fetch(id).catch(() => null);
+        return "• " + (member ? member.user.tag : data.username || id) + " — since <t:" + Math.floor(Date.parse(data.startedAt)/1000) + ":t>";
+      }));
+      return interaction.reply({ embeds: [embed("FPD Department Status", "**Members on duty:** " + active.length + "\n\n" + (names.length ? names.join("\n") : "No department members are currently on duty."))], ephemeral: true });
+    }
+    if (cmd === "myrank") {
+      const rank = db.ranks[interaction.user.id]?.rank || "Not recorded";
+      return interaction.reply({ embeds: [embed("My Department Rank", "**Member:** <@" + interaction.user.id + ">\n**Recorded rank:** " + rank)], ephemeral: true });
+    }
+    if (cmd === "roster") {
+      const entries = Object.entries(db.ranks);
+      const rows = await Promise.all(entries.slice(0, 25).map(async ([id, data]) => {
+        const member = await interaction.guild.members.fetch(id).catch(() => null);
+        return member ? "• <@" + id + "> — **" + (data.rank || "Unranked") + "**" : null;
+      }));
+      const visible = rows.filter(Boolean);
+      return interaction.reply({ embeds: [embed("Department Roster", visible.length ? visible.join("\n") : "No department ranks have been recorded yet.")], ephemeral: true });
+    }
+    if (cmd === "divisions") {
+      return interaction.reply({ embeds: [embed("FPD Divisions", "**Patrol Division** — General patrol, community calls, and routine roleplay response.\n\n**Criminal Investigation Division (CID)** — Fair investigations, evidence records, and follow-up roleplay.\n\n**K9 Division** — K9 handler teamwork and approved K9 roleplay.\n\n**SWAT Division** — Authorized specialized roleplay, teamwork, and de-escalation.\n\nAll divisions follow the same department rules and chain of command.")], ephemeral: true });
+    }
+    if (cmd === "rules") {
+      const rules = [
+        "Treat department members, civilians, and staff respectfully.",
+        "Follow the chain of command; raise disagreements professionally.",
+        "Remain professional in roleplay and department communications.",
+        "Never misuse rank, permissions, or authority.",
+        "Follow server roleplay rules; no RDM, VDM, powergaming, or metagaming.",
+        "Keep radio communications clear and relevant.",
+        "Wear your assigned division uniform while on duty.",
+        "Use only vehicles approved for your role and division.",
+        "Patrol members handle general calls and assist other divisions when appropriate.",
+        "CID members investigate fairly and keep roleplay evidence organized.",
+        "K9 handlers use K9 roleplay appropriately and communicate with their team.",
+        "SWAT members participate only in authorized specialized roleplay and avoid unnecessary escalation.",
+        "Respect every division; no division is automatically superior to another.",
+        "Communicate planned absences; real-life responsibilities come first.",
+        "Discipline must be consistent, proportionate, and allow members to explain their side."
+      ];
+      return interaction.reply({ embeds: [embed("FPD Department Rules", rules.map((r,i) => "**" + (i+1) + ".** " + r).join("\n"))], ephemeral: true });
+    }
+    if (cmd === "training") {
+      return interaction.reply({ embeds: [embed("FPD Training Information", "**New Member Orientation** — Learn department rules, rank structure, and communications.\n\n**Patrol Training** — Practice professional roleplay, call handling, and teamwork.\n\n**Division Training** — CID, K9, and SWAT members follow their approved division-specific roleplay standards.\n\nContact your supervisor to arrange a training session. Training is roleplay-focused and must follow server rules.")], ephemeral: true });
+    }
+    if (["report", "complaint", "loa"].includes(cmd)) {
+      const logId = settings(interaction.guildId).logChannel || process.env.MOD_LOG_CHANNEL_ID;
+      const destination = logId && interaction.guild.channels.cache.get(logId);
+      if (!destination?.isTextBased()) return interaction.reply({ content: "Department submissions are not configured yet. Ask an administrator to set a private log channel with /setup.", ephemeral: true });
+      if (cmd === "report") {
+        const details = interaction.options.getString("details");
+        const record = { id: "RPT-" + Date.now().toString(36).toUpperCase(), guildId: interaction.guildId, userId: interaction.user.id, details, at: new Date().toISOString() };
+        db.reports.unshift(record); saveData();
+        await destination.send({ embeds: [embed("Department Report | " + record.id, "**Submitted by:** <@" + interaction.user.id + ">\n**Details:**\n" + details)], allowedMentions: { parse: [] } });
+        return interaction.reply({ content: "Your report was submitted privately. Reference: **" + record.id + "**", ephemeral: true });
+      }
+      if (cmd === "complaint") {
+        const details = interaction.options.getString("details");
+        const subject = interaction.options.getUser("member");
+        const record = { id: "CMP-" + Date.now().toString(36).toUpperCase(), guildId: interaction.guildId, userId: interaction.user.id, subjectId: subject?.id || null, details, at: new Date().toISOString() };
+        db.complaints.unshift(record); saveData();
+        await destination.send({ embeds: [embed("Confidential Department Complaint | " + record.id, "**Submitted by:** <@" + interaction.user.id + ">\n**About:** " + (subject ? "<@" + subject.id + ">" : "Not specified") + "\n**Details:**\n" + details, 0xC0392B)], allowedMentions: { parse: [] } });
+        return interaction.reply({ content: "Your complaint was submitted privately. Reference: **" + record.id + "**", ephemeral: true });
+      }
+      const dates = interaction.options.getString("dates"), reason = interaction.options.getString("reason");
+      const record = { id: "LOA-" + Date.now().toString(36).toUpperCase(), guildId: interaction.guildId, userId: interaction.user.id, dates, reason, at: new Date().toISOString(), status: "pending" };
+      db.loaRequests.unshift(record); saveData();
+      await destination.send({ embeds: [embed("Leave Request | " + record.id, "**Member:** <@" + interaction.user.id + ">\n**Dates:** " + dates + "\n**Reason:** " + reason + "\n**Status:** Pending")], allowedMentions: { parse: [] } });
+      return interaction.reply({ content: "Your leave request was sent to department staff. Reference: **" + record.id + "**", ephemeral: true });
+    }
     if (["ticket-close","ticket-add","ticket-remove","ticket-claim"].includes(cmd)) {
       const t = db.tickets[interaction.channelId];
       if (!t || t.status !== "open") return interaction.reply({ content: "Use this command inside an open ticket.", ephemeral: true });
@@ -305,7 +394,7 @@ client.on(Events.InteractionCreate, async interaction => {
       return interaction.reply({embeds:[embed(`Member Information | ${user.tag}`, `**User:** <@${user.id}>\n**ID:** ${user.id}\n**Account created:** <t:${Math.floor(user.createdTimestamp/1000)}:D>\n**Joined server:** ${member ? `<t:${Math.floor(member.joinedTimestamp/1000)}:D>` : "Not in server"}\n**Department rank:** ${rank}\n**Warnings:** ${(db.warnings[user.id]||[]).length}`)]});
     }
     if (cmd === "help") {
-      const help=[["/ticket","Post ticket panel"],["/ticket-close","Close ticket and transcript"],["/ticket-add","Add member to ticket"],["/ticket-remove","Remove member from ticket"],["/ticket-claim","Claim ticket"],["/ban","Ban member"],["/kick","Kick member"],["/timeout","Timeout member"],["/warn","Issue warning"],["/warnings","View warnings"],["/clear","Bulk-delete messages"],["/lock","Lock channel"],["/unlock","Unlock channel"],["/modlogs","View moderation logs"],["/application-panel","Post applications"],["/application-review","Review application"],["/application-accept","Accept application"],["/application-deny","Deny application"],["/promote","Record promotion"],["/demote","Record demotion"],["/setup","Configure bot"],["/embed","Publish custom embed"],["/announce","Publish announcement"],["/userinfo","Member information"],["/help","Show command list"]];
+      const help=[["/onduty","Clock in for department duty"],["/offduty","Clock out and record session length"],["/status","View members currently on duty"],["/roster","View recorded department ranks"],["/myrank","Check your department rank"],["/divisions","View department divisions"],["/rules","View the 15 department rules"],["/report","Submit a private department report"],["/complaint","Submit a confidential complaint"],["/loa","Request a leave of absence"],["/training","View training information"],["/ticket","Post ticket panel"],["/ticket-close","Close ticket and transcript"],["/ticket-add","Add member to ticket"],["/ticket-remove","Remove member from ticket"],["/ticket-claim","Claim ticket"],["/ban","Ban member"],["/kick","Kick member"],["/timeout","Timeout member"],["/warn","Issue warning"],["/warnings","View warnings"],["/clear","Bulk-delete messages"],["/lock","Lock channel"],["/unlock","Unlock channel"],["/modlogs","View moderation logs"],["/application-panel","Post applications"],["/application-review","Review application"],["/application-accept","Accept application"],["/application-deny","Deny application"],["/promote","Record promotion"],["/demote","Record demotion"],["/setup","Configure bot"],["/embed","Publish custom embed"],["/announce","Publish announcement"],["/userinfo","Member information"],["/help","Show command list"]];
       return interaction.reply({embeds:[embed("South Florida RP | Bot Command Guide",help.map(([c,d])=>`**${c}** — ${d}`).join("\n"))],ephemeral:true});
     }
   } catch (error) {
