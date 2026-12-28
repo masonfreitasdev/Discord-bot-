@@ -32,7 +32,7 @@ Using `GUILD_ID` registers commands instantly in one test server. Remove it to r
 | `/complaint` | Submit a confidential department complaint |
 | `/loa` | Request a leave of absence |
 | `/training` | View department training information |
-| `/ticket` | Publish dropdown ticket panel: Support, Staff Report, Department Inquiry, Ban Appeal |
+| `/ticket` | Publish dropdown ticket panel with General Support, Application Help, Basic Questions, and staff-only escalation categories |
 | `/ticket-close` | Close ticket and send a text transcript to the configured log channel |
 | `/ticket-add` | Add a member to the current ticket |
 | `/ticket-remove` | Remove a member from the current ticket |
@@ -69,6 +69,11 @@ The bot also honors server-native moderation permissions for moderation commands
 
 ## Data and privacy
 Bot records are saved in `data.json` on the host: ticket status, application answers and decisions, warnings, ranks, and moderation logs. Back up this file securely. Keep application answers and transcripts out of public channels. This starter version stores locally; use persistent disk storage on your hosting provider.
+
+## AI ticket responder
+The AI responder is restricted in code to **General Support**, **Application Help**, and **Basic Questions**. It does not answer in reports, complaints, department inquiries, or ban appeals. Staff claiming a ticket or posting in it pauses AI replies. The AI cannot make moderation, application, appeal, or disciplinary decisions.
+
+To enable it, add `OPENAI_API_KEY` to the hosting provider's environment variables. `OPENAI_MODEL` is optional and defaults to `gpt-4o-mini`. Without an API key, tickets continue to work normally and the AI remains inactive. AI replies are limited per ticket and recorded in `data.json`.
 
 ## Deployment
 GitHub stores and versions the code; it does not keep a Discord bot running by itself. Deploy to a Node.js host that supports persistent storage and an always-on process, add environment variables in the host dashboard, then run `npm run register` once and `npm start`. Free-tier limits and sleep policies can change, so verify current host terms before choosing one.
