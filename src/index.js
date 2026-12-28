@@ -360,7 +360,8 @@ client.on(Events.InteractionCreate, async interaction => {
         "📌 **PLEASE NOTE**\n• Open one ticket at a time.\n• Choose the correct category.\n• Include clear, accurate information.\n• Be respectful and patient while staff review your request.\n• Do not share passwords or other sensitive account information.\n\n**FPD Support Operations**",
         0x10243A
       );
-      panel.setThumbnail(interaction.guild.iconURL({ size: 256 }));
+      const serverIcon = interaction.guild.iconURL({ size: 256 });
+      if (serverIcon) panel.setThumbnail(serverIcon);
       panel.setFooter({ text: "FPD • Department Support Services" });
       return interaction.reply({ embeds: [panel], components: [new ActionRowBuilder().addComponents(menu)] });
     }
