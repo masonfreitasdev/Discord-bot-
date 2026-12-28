@@ -24,7 +24,7 @@ function loadData() {
   catch { return { settings: {}, tickets: {}, applications: {}, warnings: {}, modlogs: [], ranks: {}, duty: {}, reports: [], complaints: [], loaRequests: [] }; }
 }
 let db = loadData();
-db.duty ||= {}; db.reports ||= []; db.complaints ||= []; db.loaRequests ||= {};
+db.duty ||= {}; db.reports ||= []; db.complaints ||= []; db.loaRequests ||= [];
 function saveData() {
   fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2));
 }
