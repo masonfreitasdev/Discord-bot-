@@ -1,6 +1,6 @@
 # South Florida Roleplay Discord Bot 🚔
 
-A Discord.js v14 bot with **exactly 25 slash commands** for tickets, moderation, applications, department ranks, and polished South Florida RP embeds.
+A Discord.js v14 bot with department operations, moderation, tickets, applications, and management slash commands for tickets, moderation, applications, department ranks, and polished South Florida RP embeds.
 
 ## Requirements
 - Node.js 20+
@@ -18,9 +18,20 @@ A Discord.js v14 bot with **exactly 25 slash commands** for tickets, moderation,
 
 Using `GUILD_ID` registers commands instantly in one test server. Remove it to register globally (global command propagation may take longer).
 
-## 25 slash commands
+## Slash commands
 | Command | Purpose |
 |---|---|
+| `/onduty` | Clock in for department duty |
+| `/offduty` | Clock out and record session length |
+| `/status` | View department members currently on duty |
+| `/roster` | View recorded department ranks |
+| `/myrank` | Check your recorded department rank |
+| `/divisions` | View Patrol, CID, K9, and SWAT |
+| `/rules` | Display the 15 department rules |
+| `/report` | Submit a private department report |
+| `/complaint` | Submit a confidential department complaint |
+| `/loa` | Request a leave of absence |
+| `/training` | View department training information |
 | `/ticket` | Publish dropdown ticket panel: Support, Staff Report, Department Inquiry, Ban Appeal |
 | `/ticket-close` | Close ticket and send a text transcript to the configured log channel |
 | `/ticket-add` | Add a member to the current ticket |
