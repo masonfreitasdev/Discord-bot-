@@ -18,6 +18,7 @@ const client = new Client({
 const DATA_FILE = path.join(__dirname, "..", "data.json");
 const BRAND = Number.parseInt(process.env.BRAND_COLOR || "0B1F3A", 16);
 const BRAND_NAME = "South Florida Roleplay";
+const { handleTicketAiMessage, isAiEnabledTicketType } = require("./ticket-ai");
 
 function loadData() {
   try { return JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); }
@@ -66,6 +67,7 @@ function ticketTypeLabel(type) {
     staff_complaint: "Staff Complaint",
     department: "Department Inquiry",
     application: "Application Help",
+    basic_questions: "Basic Questions",
     appeal: "Ban Appeal"
   })[type] || type;
 }
@@ -194,12 +196,22 @@ function applicationEmbeds(app) {
   return [profileEmbed, embed(`Division Questions | ${app.id}`, answers || "No answers provided.")];
 }
 client.once(Events.ClientReady, c => console.log(`Ready as ${c.user.tag}. South Florida RP bot online.`));
+client.on(Events.MessageCreate, async message => {
+  try {
+    if (!message.guild || message.author.bot) return;
+    const ticket = db.tickets[message.channelId];
+    if (!ticket || ticket.status !== "open" || !isAiEnabledTicketType(ticket.type)) return;
+    await handleTicketAiMessage({ message, ticket, db, saveData, settings });
+  } catch (error) {
+    console.error("Ticket AI error:", error);
+  }
+});
 client.on(Events.InteractionCreate, async interaction => {
   try {
     if (interaction.isStringSelectMenu() && interaction.customId === "ticket_select") return interaction.showModal(ticketModal(interaction.values[0]));
     if (interaction.isModalSubmit() && interaction.customId.startsWith("ticket_modal:")) {
       const type = interaction.customId.split(":")[1];
-      if (!["support", "member_report", "staff_complaint", "department", "application", "appeal"].includes(type)) {
+      if (!["support", "member_report", "staff_complaint", "department", "application", "basic_questions", "appeal"].includes(type)) {
         return interaction.reply({ content: "That ticket category is unavailable. Please use the ticket panel again.", ephemeral: true });
       }
       const subject = interaction.fields.getTextInputValue("ticket_subject").trim();
@@ -352,6 +364,7 @@ client.on(Events.InteractionCreate, async interaction => {
           { label:"Staff Complaint", value:"staff_complaint", description:"Submit a private concern about a staff member", emoji:"🛡️" },
           { label:"Department Inquiry", value:"department", description:"Questions about FPD, divisions, or department matters", emoji:"🚔" },
           { label:"Application Help", value:"application", description:"Help with an application or application status", emoji:"📝" },
+          { label:"Basic Questions", value:"basic_questions", description:"Quick answers about the server and department", emoji:"❔" },
           { label:"Ban Appeal", value:"appeal", description:"Request a review of a server ban", emoji:"⚖️" }
         );
       const panel = embed("FPD | OFFICIAL SUPPORT CENTER",
