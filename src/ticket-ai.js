@@ -44,15 +44,18 @@ async function handleTicketAiMessage({ message, ticket, db, saveData, settings }
   activeRequests.add(message.channelId);
   recentReplies.set(message.channelId, now);
   try {
-    const fetched = await message.channel.messages.fetch({ limit: 12 });
-    const history = [...fetched.values()]
-      .reverse()
-      .filter(m => !m.author.bot && m.content?.trim())
-      .map(m => ({
-        role: m.author.id === ticket.userId ? "user" : "assistant",
-        content: m.content.slice(0, 1800)
-      }))
-      .slice(-10);
+    const priorConversation = (ticket.aiLog || []).slice(-6).flatMap(entry => [
+      { role: "user", content: String(entry.userMessage || "").slice(0, 1200) },
+      { role: "assistant", content: String(entry.response || "").slice(0, 1200) }
+    ]);
+    const history = [
+      ...(priorConversation.length ? priorConversation : [{
+        role: "user",
+        content: "Ticket subject: " + String(ticket.subject || "Not provided") +
+          "\\nOriginal request: " + String(ticket.details || "Not provided").slice(0, 1200)
+      }]),
+      { role: "user", content: message.content.slice(0, 1800) }
+    ];
 
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
