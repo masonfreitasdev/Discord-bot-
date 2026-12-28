@@ -104,22 +104,22 @@ const APPLICATION_QUESTIONS = {
   "Criminal Investigation Division": [
     ["experience", "Investigation RP experience?", "Describe experience or write None.", TextInputStyle.Paragraph],
     ["evidence", "How do you handle evidence in RP?", "Explain how you keep evidence organized and fair.", TextInputStyle.Paragraph],
-    ["scenario", "A witness gives conflicting information. What do you do?", "Describe your in-character response.", TextInputStyle.Paragraph],
+    ["scenario", "Witness gives conflicting information?", "Describe your in-character response.", TextInputStyle.Paragraph],
     ["integrity", "Why are fairness and confidentiality important?", "Explain how you avoid bias and metagaming.", TextInputStyle.Paragraph],
     ["availability", "Availability and timezone?", "Example: Weekdays after 4 PM, PST.", TextInputStyle.Short]
   ],
   "K9 Division": [
     ["experience", "K9 or police RP experience?", "Describe experience or write None.", TextInputStyle.Paragraph],
     ["role", "What are a K9 handler's RP responsibilities?", "Focus on teamwork, roleplay rules, and communication.", TextInputStyle.Paragraph],
-    ["scenario", "How do you keep a K9 scene fair and realistic?", "Describe your in-character approach.", TextInputStyle.Paragraph],
-    ["teamwork", "How would you work with officers and your K9 partner?", "Explain your communication and teamwork.", TextInputStyle.Paragraph],
+    ["scenario", "How do you keep K9 RP fair and realistic?", "Describe your in-character approach.", TextInputStyle.Paragraph],
+    ["teamwork", "How do you work with officers and your K9 partner?", "Explain your communication and teamwork.", TextInputStyle.Paragraph],
     ["availability", "Availability and timezone?", "Example: Weekdays after 4 PM, PST.", TextInputStyle.Short]
   ],
   "SWAT Division": [
     ["experience", "SWAT or law-enforcement RP experience?", "Describe experience or write None.", TextInputStyle.Paragraph],
     ["teamwork", "Why is communication important in SWAT RP?", "Explain how you contribute to a coordinated RP scene.", TextInputStyle.Paragraph],
-    ["judgment", "What if a scene becomes unclear or unsafe?", "Focus on server rules, communication, and de-escalation.", TextInputStyle.Paragraph],
-    ["rules", "How do you keep intense RP fair and realistic?", "Explain how you avoid powergaming and metagaming.", TextInputStyle.Paragraph],
+    ["judgment", "What if an RP scene becomes unclear?", "Focus on server rules, communication, and de-escalation.", TextInputStyle.Paragraph],
+    ["rules", "How do you keep intense RP fair?", "Explain how you avoid powergaming and metagaming.", TextInputStyle.Paragraph],
     ["availability", "Availability and timezone?", "Example: Weekdays after 4 PM, PST.", TextInputStyle.Short]
   ]
 };
@@ -135,7 +135,7 @@ function applicationModal(type, page = "identity") {
   ] : APPLICATION_QUESTIONS[type];
   for (const [id, label, placeholder, style] of fields) {
     const input = new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder)
-      .setStyle(style).setRequired(true).setMaxLength(800);
+      .setStyle(style).setRequired(true).setMaxLength(600);
     modal.addComponents(new ActionRowBuilder().addComponents(input));
   }
   return modal;
