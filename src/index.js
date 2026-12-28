@@ -60,30 +60,74 @@ async function logAction(guild, action, target, reason, moderator) {
   if (channel?.isTextBased()) channel.send({ embeds: [embed("Staff / Moderation Log", `**Action:** ${action}\n**Target:** <@${record.target}> (${record.targetTag})\n**Staff:** <@${moderator.id}>\n**Reason:** ${record.reason}\n**Record:** ${record.id}`)] }).catch(()=>{});
 }
 function ticketTypeLabel(type) {
-  return ({ support: "Support", report: "Staff Report", department: "Department Inquiry", appeal: "Ban Appeal" })[type] || type;
+  return ({
+    support: "General Support",
+    member_report: "Member Report",
+    staff_complaint: "Staff Complaint",
+    department: "Department Inquiry",
+    application: "Application Help",
+    appeal: "Ban Appeal"
+  })[type] || type;
 }
-async function createTicket(interaction, type) {
+function ticketModal(type) {
+  const modal = new ModalBuilder()
+    .setCustomId(`ticket_modal:${type}`)
+    .setTitle(`New ${ticketTypeLabel(type)} Ticket`);
+  const subject = new TextInputBuilder()
+    .setCustomId("ticket_subject")
+    .setLabel("What do you need help with?")
+    .setPlaceholder("A short summary of your request")
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true)
+    .setMaxLength(100);
+  const details = new TextInputBuilder()
+    .setCustomId("ticket_details")
+    .setLabel("Explain the situation")
+    .setPlaceholder("Include the details staff need to understand your request.")
+    .setStyle(TextInputStyle.Paragraph)
+    .setRequired(true)
+    .setMaxLength(1500);
+  modal.addComponents(
+    new ActionRowBuilder().addComponents(subject),
+    new ActionRowBuilder().addComponents(details)
+  );
+  return modal;
+}
+async function createTicket(interaction, type, subject, details) {
   const existing = Object.values(db.tickets).find(t => t.guildId === interaction.guildId && t.userId === interaction.user.id && t.status === "open");
   if (existing) return interaction.reply({ content: `You already have an open ticket: <#${existing.channelId}>`, ephemeral: true });
-  const safeName = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 18) || "member";
+  const staffRole = settings(interaction.guildId).staffRole;
+  const safeName = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 14) || "member";
+  db.ticketCounter = (db.ticketCounter || 0) + 1;
+  const ticketNumber = String(db.ticketCounter).padStart(4, "0");
   const channel = await interaction.guild.channels.create({
-    name: `${type}-${safeName}`,
+    name: `ticket-${ticketNumber}-${type}`,
     type: ChannelType.GuildText,
-    topic: `Ticket owner ${interaction.user.id} | Category: ${ticketTypeLabel(type)}`,
+    topic: `FPD Ticket #${ticketNumber} | Owner: ${interaction.user.id} | Category: ${ticketTypeLabel(type)} | ${safeName}`,
     permissionOverwrites: [
       { id: interaction.guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
       { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] },
-      ...(settings(interaction.guildId).staffRole ? [{ id: settings(interaction.guildId).staffRole, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }] : [])
+      ...(staffRole ? [{ id: staffRole, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] }] : [])
     ]
   });
-  db.tickets[channel.id] = { guildId: interaction.guildId, channelId: channel.id, userId: interaction.user.id, type, status: "open", claimedBy: null, createdAt: new Date().toISOString() };
+  db.tickets[channel.id] = {
+    id: ticketNumber, guildId: interaction.guildId, channelId: channel.id,
+    userId: interaction.user.id, type, subject, details, status: "open",
+    claimedBy: null, createdAt: new Date().toISOString()
+  };
   saveData();
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("ticket_claim_btn").setLabel("Claim Ticket").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("ticket_close_btn").setLabel("Close Ticket").setStyle(ButtonStyle.Danger)
   );
-  await channel.send({ content: `<@${interaction.user.id}> ${settings(interaction.guildId).staffRole ? `<@&${settings(interaction.guildId).staffRole}>` : "Staff"}`, embeds: [embed(`${ticketTypeLabel(type)} Ticket`, "Please explain your request clearly. A staff member will assist you here.\n\n**Ticket owner:** <@" + interaction.user.id + ">")], components: [row] });
-  return interaction.reply({ content: `Ticket created: <#${channel.id}>`, ephemeral: true });
+  const ticketEmbed = embed(`FPD Support Ticket #${ticketNumber}`,
+    `**Category:** ${ticketTypeLabel(type)}\n**Subject:** ${subject}\n**Ticket Owner:** <@${interaction.user.id}>\n**Status:** 🟢 Open\n\n**Request Details**\n${details}\n\nA staff member will respond here. Please keep all updates in this ticket.`);
+  await channel.send({
+    content: `<@${interaction.user.id}>${staffRole ? ` <@&${staffRole}>` : ""}`,
+    embeds: [ticketEmbed], components: [row],
+    allowedMentions: { users: [interaction.user.id], roles: staffRole ? [staffRole] : [] }
+  });
+  return interaction.reply({ content: `Your FPD ticket **#${ticketNumber}** has been created: <#${channel.id}>. Staff will assist you there.`, ephemeral: true });
 }
 async function closeTicket(interaction) {
   const ticket = db.tickets[interaction.channelId];
@@ -151,14 +195,27 @@ function applicationEmbeds(app) {
 client.once(Events.ClientReady, c => console.log(`Ready as ${c.user.tag}. South Florida RP bot online.`));
 client.on(Events.InteractionCreate, async interaction => {
   try {
-    if (interaction.isStringSelectMenu() && interaction.customId === "ticket_select") return createTicket(interaction, interaction.values[0]);
+    if (interaction.isStringSelectMenu() && interaction.customId === "ticket_select") return interaction.showModal(ticketModal(interaction.values[0]));
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("ticket_modal:")) {
+      const type = interaction.customId.split(":")[1];
+      if (!["support", "member_report", "staff_complaint", "department", "application", "appeal"].includes(type)) {
+        return interaction.reply({ content: "That ticket category is unavailable. Please use the ticket panel again.", ephemeral: true });
+      }
+      const subject = interaction.fields.getTextInputValue("ticket_subject").trim();
+      const details = interaction.fields.getTextInputValue("ticket_details").trim();
+      return createTicket(interaction, type, subject, details);
+    }
     if (interaction.isStringSelectMenu() && interaction.customId === "application_select") return interaction.showModal(applicationModal(interaction.values[0]));
     if (interaction.isButton() && interaction.customId === "ticket_claim_btn") {
       const t = db.tickets[interaction.channelId];
       if (!t || t.status !== "open") return interaction.reply({ content: "Ticket is no longer open.", ephemeral: true });
       if (!staffCheck(interaction)) return deny(interaction);
-      t.claimedBy = interaction.user.id; saveData();
-      return interaction.reply({ embeds: [embed("Ticket Claimed", `This ticket is now being handled by <@${interaction.user.id}>.`)] });
+      if (t.claimedBy && t.claimedBy !== interaction.user.id) {
+        return interaction.reply({ content: `This ticket has already been claimed by <@${t.claimedBy}>.`, ephemeral: true });
+      }
+      if (t.claimedBy === interaction.user.id) return interaction.reply({ content: "You have already claimed this ticket.", ephemeral: true });
+      t.claimedBy = interaction.user.id; t.claimedAt = new Date().toISOString(); saveData();
+      return interaction.reply({ embeds: [embed("Ticket Claimed", `<@${interaction.user.id}> is now handling ticket **#${t.id || "—"}**. Please keep all updates in this channel.`)] });
     }
     if (interaction.isButton() && interaction.customId === "ticket_close_btn") return closeTicket(interaction);
     if (interaction.isModalSubmit() && interaction.customId.startsWith("apply:")) {
@@ -283,13 +340,29 @@ client.on(Events.InteractionCreate, async interaction => {
       if (!staffCheck(interaction) && !(cmd === "ticket-close" && interaction.user.id === t.userId)) return deny(interaction);
     }
     if (cmd === "ticket") {
-      const menu = new StringSelectMenuBuilder().setCustomId("ticket_select").setPlaceholder("Choose a ticket category").addOptions(
-        { label:"Support", value:"support", description:"General server support" },
-        { label:"Staff Report", value:"report", description:"Privately report a staff or community concern" },
-        { label:"Department Inquiry", value:"department", description:"Questions about departments" },
-        { label:"Ban Appeal", value:"appeal", description:"Request a ban review" }
+      if (!staffCheck(interaction)) return deny(interaction, "Only department staff can publish the official ticket panel.");
+      const menu = new StringSelectMenuBuilder()
+        .setCustomId("ticket_select")
+        .setPlaceholder("🎫 Select the reason for your ticket")
+        .setMinValues(1).setMaxValues(1)
+        .addOptions(
+          { label:"General Support", value:"support", description:"Questions, help, or general server support", emoji:"💬" },
+          { label:"Member Report", value:"member_report", description:"Report a community member or roleplay concern", emoji:"📋" },
+          { label:"Staff Complaint", value:"staff_complaint", description:"Submit a private concern about a staff member", emoji:"🛡️" },
+          { label:"Department Inquiry", value:"department", description:"Questions about FPD, divisions, or department matters", emoji:"🚔" },
+          { label:"Application Help", value:"application", description:"Help with an application or application status", emoji:"📝" },
+          { label:"Ban Appeal", value:"appeal", description:"Request a review of a server ban", emoji:"⚖️" }
+        );
+      const panel = embed("FPD | OFFICIAL SUPPORT CENTER",
+        "Welcome to the **FPD Support Center**. Our team is here to help.\n\n" +
+        "🎫 **OPEN A TICKET**\nSelect the category that best matches your request from the menu below. You will be asked for a short subject and details before a private channel is created.\n\n" +
+        "🔒 **PRIVATE & CONFIDENTIAL**\nYour ticket is visible only to you and authorized department staff. Staff complaints are routed through the same private system.\n\n" +
+        "📌 **PLEASE NOTE**\n• Open one ticket at a time.\n• Choose the correct category.\n• Include clear, accurate information.\n• Be respectful and patient while staff review your request.\n• Do not share passwords or other sensitive account information.\n\n**FPD Support Operations**",
+        0x10243A
       );
-      return interaction.reply({ embeds: [embed("South Florida RP | Support Center", "Select a category below to open a private ticket.\n\nPlease be respectful, provide useful details, and do not open duplicate tickets.")], components: [new ActionRowBuilder().addComponents(menu)] });
+      panel.setThumbnail(interaction.guild.iconURL({ size: 256 }));
+      panel.setFooter({ text: "FPD • Department Support Services" });
+      return interaction.reply({ embeds: [panel], components: [new ActionRowBuilder().addComponents(menu)] });
     }
     if (cmd === "ticket-close") return closeTicket(interaction);
     if (cmd === "ticket-add" || cmd === "ticket-remove") {
