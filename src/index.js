@@ -100,20 +100,52 @@ async function closeTicket(interaction) {
   await interaction.channel.send({ embeds: [embed("Ticket Closed", "This ticket has been closed. It will be removed in a few seconds.") ] });
   setTimeout(() => interaction.channel.delete("Ticket closed").catch(()=>{}), 5000);
 }
-function applicationModal(type) {
-  const modal = new ModalBuilder().setCustomId(`apply:${type}`).setTitle(`${type} Application`);
-  const fields = [
-    ["experience", "RP / department experience", "Describe your relevant experience.", TextInputStyle.Paragraph],
-    ["why", "Why do you want to join?", "Tell us why you're applying.", TextInputStyle.Paragraph],
-    ["availability", "Availability / timezone", "When are you usually available?", TextInputStyle.Short],
-    ["scenario", "Scenario / judgment question", "How would you handle a challenging RP situation?", TextInputStyle.Paragraph],
-    ["additional", "Anything else?", "Optional extra information.", TextInputStyle.Paragraph]
-  ];
+const APPLICATION_QUESTIONS = {
+  "Criminal Investigation Division": [
+    ["experience", "Investigation RP experience?", "Describe experience or write None.", TextInputStyle.Paragraph],
+    ["evidence", "How do you handle evidence in RP?", "Explain how you keep evidence organized and fair.", TextInputStyle.Paragraph],
+    ["scenario", "A witness gives conflicting information. What do you do?", "Describe your in-character response.", TextInputStyle.Paragraph],
+    ["integrity", "Why are fairness and confidentiality important?", "Explain how you avoid bias and metagaming.", TextInputStyle.Paragraph],
+    ["availability", "Availability and timezone?", "Example: Weekdays after 4 PM, PST.", TextInputStyle.Short]
+  ],
+  "K9 Division": [
+    ["experience", "K9 or police RP experience?", "Describe experience or write None.", TextInputStyle.Paragraph],
+    ["role", "What are a K9 handler's RP responsibilities?", "Focus on teamwork, roleplay rules, and communication.", TextInputStyle.Paragraph],
+    ["scenario", "How do you keep a K9 scene fair and realistic?", "Describe your in-character approach.", TextInputStyle.Paragraph],
+    ["teamwork", "How would you work with officers and your K9 partner?", "Explain your communication and teamwork.", TextInputStyle.Paragraph],
+    ["availability", "Availability and timezone?", "Example: Weekdays after 4 PM, PST.", TextInputStyle.Short]
+  ],
+  "SWAT Division": [
+    ["experience", "SWAT or law-enforcement RP experience?", "Describe experience or write None.", TextInputStyle.Paragraph],
+    ["teamwork", "Why is communication important in SWAT RP?", "Explain how you contribute to a coordinated RP scene.", TextInputStyle.Paragraph],
+    ["judgment", "What if a scene becomes unclear or unsafe?", "Focus on server rules, communication, and de-escalation.", TextInputStyle.Paragraph],
+    ["rules", "How do you keep intense RP fair and realistic?", "Explain how you avoid powergaming and metagaming.", TextInputStyle.Paragraph],
+    ["availability", "Availability and timezone?", "Example: Weekdays after 4 PM, PST.", TextInputStyle.Short]
+  ]
+};
+function applicationModal(type, page = "identity") {
+  const modal = new ModalBuilder().setCustomId(`apply:${page}:${type}`)
+    .setTitle(page === "identity" ? "Applicant Information" : `${type} - Questions`);
+  const fields = page === "identity" ? [
+    ["discordUser", "Discord username", "Your Discord username.", TextInputStyle.Short],
+    ["robloxUser", "Roblox username", "Your Roblox account username.", TextInputStyle.Short],
+    ["discordId", "Discord ID", "Your numeric Discord user ID.", TextInputStyle.Short],
+    ["robloxId", "Roblox ID", "Your numeric Roblox user ID.", TextInputStyle.Short],
+    ["profileUrl", "Roblox profile URL", "Paste your Roblox profile link.", TextInputStyle.Short]
+  ] : APPLICATION_QUESTIONS[type];
   for (const [id, label, placeholder, style] of fields) {
-    const input = new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder).setStyle(style).setRequired(id !== "additional").setMaxLength(1000);
+    const input = new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder)
+      .setStyle(style).setRequired(true).setMaxLength(800);
     modal.addComponents(new ActionRowBuilder().addComponents(input));
   }
   return modal;
+}
+function applicationEmbeds(app) {
+  const p = app.profile || {};
+  const profileEmbed = embed(`Application Profile | ${app.id}`,
+    `**Division:** ${app.type}\n**Applicant:** <@${app.userId}>\n**Discord username:** ${p.discordUser || "Not provided"}\n**Discord ID:** ${p.discordId || "Not provided"}\n**Roblox username:** ${p.robloxUser || "Not provided"}\n**Roblox ID:** ${p.robloxId || "Not provided"}\n**Roblox profile:** ${p.profileUrl || "Not provided"}\n**Status:** ${app.status}`);
+  const answers = Object.entries(app.answers || {}).map(([k,v]) => `**${k.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase())}:**\n${v}`).join("\n\n");
+  return [profileEmbed, embed(`Division Questions | ${app.id}`, answers || "No answers provided.")];
 }
 client.once(Events.ClientReady, c => console.log(`Ready as ${c.user.tag}. South Florida RP bot online.`));
 client.on(Events.InteractionCreate, async interaction => {
@@ -129,12 +161,29 @@ client.on(Events.InteractionCreate, async interaction => {
     }
     if (interaction.isButton() && interaction.customId === "ticket_close_btn") return closeTicket(interaction);
     if (interaction.isModalSubmit() && interaction.customId.startsWith("apply:")) {
-      const type = interaction.customId.split(":")[1];
+      const [, page, type] = interaction.customId.split(":");
+      if (!APPLICATION_QUESTIONS[type]) return interaction.reply({ content: "That application type is unavailable.", ephemeral: true });
+      const draftKey = `${interaction.guildId}:${interaction.user.id}`;
+      db.applicationDrafts ||= {};
+      if (page === "identity") {
+        const profile = Object.fromEntries(["discordUser", "robloxUser", "discordId", "robloxId", "profileUrl"].map(k => [k, interaction.fields.getTextInputValue(k).trim()]));
+        db.applicationDrafts[draftKey] = { type, profile, createdAt: Date.now() };
+        saveData();
+        return interaction.showModal(applicationModal(type, "answers"));
+      }
+      const draft = db.applicationDrafts[draftKey];
+      if (!draft || draft.type !== type || Date.now() - draft.createdAt > 30 * 60 * 1000) {
+        delete db.applicationDrafts[draftKey];
+        saveData();
+        return interaction.reply({ content: "Your application session expired. Please start again from /application-panel.", ephemeral: true });
+      }
+      const answers = Object.fromEntries(APPLICATION_QUESTIONS[type].map(([key]) => [key, interaction.fields.getTextInputValue(key).trim()]));
       const id = `SFRP-${Date.now().toString(36).toUpperCase()}`;
-      const answers = Object.fromEntries(["experience","why","availability","scenario","additional"].map(k=>[k,interaction.fields.getTextInputValue(k)]));
-      db.applications[id] = { id, guildId: interaction.guildId, userId: interaction.user.id, type, answers, status: "pending", submittedAt: new Date().toISOString() }; saveData();
+      db.applications[id] = { id, guildId: interaction.guildId, userId: interaction.user.id, type, profile: draft.profile, answers, status: "pending", submittedAt: new Date().toISOString() };
+      delete db.applicationDrafts[draftKey];
+      saveData();
       const reviewChannel = settings(interaction.guildId).applicationChannel && interaction.guild.channels.cache.get(settings(interaction.guildId).applicationChannel);
-      if (reviewChannel?.isTextBased()) await reviewChannel.send({ embeds: [embed(`New ${type} Application`, `**ID:** ${id}\n**Applicant:** <@${interaction.user.id}>\n**Status:** Pending\n\n**Experience**\n${answers.experience}\n\n**Why join**\n${answers.why}\n\n**Availability**\n${answers.availability}\n\n**Scenario**\n${answers.scenario}\n\n**Additional**\n${answers.additional || "None"}\n\nUse /application-review with this ID.`)] });
+      if (reviewChannel?.isTextBased()) await reviewChannel.send({ content: `New application received. Staff: use /application-review id:${id}`, embeds: applicationEmbeds(db.applications[id]) });
       return interaction.reply({ embeds: [embed("Application Submitted", `Your **${type}** application has been received.\n**Reference:** ${id}\n\nStaff will review it. Please be patient.`)], ephemeral: true });
     }
     if (!interaction.isChatInputCommand()) return;
@@ -204,7 +253,7 @@ client.on(Events.InteractionCreate, async interaction => {
     if (cmd === "application-panel") {
       if (!staffCheck(interaction)) return deny(interaction);
       const menu = new StringSelectMenuBuilder().setCustomId("application_select").setPlaceholder("Choose a position to apply for").addOptions(
-        {label:"Police Officer",value:"Police Officer"},{label:"SWAT",value:"SWAT"},{label:"Dispatch",value:"Dispatch"},{label:"Staff Team",value:"Staff Team"}
+        {label:"Criminal Investigation Division",value:"Criminal Investigation Division",description:"Apply for CID"},{label:"K9 Division",value:"K9 Division",description:"Apply for the K9 unit"},{label:"SWAT Division",value:"SWAT Division",description:"Apply for SWAT"}
       );
       return interaction.reply({ embeds:[embed("South Florida RP | Applications", "Select a role below to start your application. All submissions are reviewed by the appropriate staff team.")], components:[new ActionRowBuilder().addComponents(menu)] });
     }
@@ -212,7 +261,7 @@ client.on(Events.InteractionCreate, async interaction => {
       if (!staffCheck(interaction)) return deny(interaction);
       const id = interaction.options.getString("id"), app = db.applications[id];
       if (!app || app.guildId !== interaction.guildId) return interaction.reply({ content:"Application ID not found.", ephemeral:true });
-      if (cmd === "application-review") return interaction.reply({ embeds:[embed(`Application ${id}`, `**Applicant:** <@${app.userId}>\n**Position:** ${app.type}\n**Status:** ${app.status}\n\n**Experience**\n${app.answers.experience}\n\n**Why join**\n${app.answers.why}\n\n**Availability**\n${app.answers.availability}\n\n**Scenario**\n${app.answers.scenario}\n\n**Additional**\n${app.answers.additional || "None"}`)], ephemeral:true });
+      if (cmd === "application-review") return interaction.reply({ embeds: applicationEmbeds(app), ephemeral:true });
       if (app.status !== "pending") return interaction.reply({ content:`This application was already ${app.status}.`, ephemeral:true });
       if (cmd === "application-accept") {
         app.status="accepted"; app.reviewedBy=interaction.user.id; app.reviewedAt=new Date().toISOString(); app.notes=interaction.options.getString("notes")||"";
