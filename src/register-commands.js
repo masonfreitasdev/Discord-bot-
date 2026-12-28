@@ -2,6 +2,17 @@ require("dotenv").config();
 const { REST, Routes, SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
 
 const commands = [
+  new SlashCommandBuilder().setName("onduty").setDescription("Clock in for department duty."),
+  new SlashCommandBuilder().setName("offduty").setDescription("Clock out and record your duty session."),
+  new SlashCommandBuilder().setName("status").setDescription("View department members currently on duty."),
+  new SlashCommandBuilder().setName("roster").setDescription("View the recorded department roster."),
+  new SlashCommandBuilder().setName("myrank").setDescription("Check your recorded department rank."),
+  new SlashCommandBuilder().setName("divisions").setDescription("View department divisions and responsibilities."),
+  new SlashCommandBuilder().setName("rules").setDescription("Display the 15 department rules."),
+  new SlashCommandBuilder().setName("report").setDescription("Submit a private department report.").addStringOption(o=>o.setName("details").setDescription("Describe the roleplay incident or concern").setRequired(true).setMaxLength(1500)),
+  new SlashCommandBuilder().setName("complaint").setDescription("Submit a confidential department complaint.").addStringOption(o=>o.setName("details").setDescription("Describe your complaint").setRequired(true).setMaxLength(1500)).addUserOption(o=>o.setName("member").setDescription("Member the complaint concerns")),
+  new SlashCommandBuilder().setName("loa").setDescription("Request a leave of absence.").addStringOption(o=>o.setName("dates").setDescription("Dates or expected absence period").setRequired(true).setMaxLength(100)).addStringOption(o=>o.setName("reason").setDescription("Reason for the absence").setRequired(true).setMaxLength(500)),
+  new SlashCommandBuilder().setName("training").setDescription("View department training information."),
   new SlashCommandBuilder().setName("ticket").setDescription("Post the interactive South Florida RP ticket panel."),
   new SlashCommandBuilder().setName("ticket-close").setDescription("Close this ticket and save a transcript."),
   new SlashCommandBuilder().setName("ticket-add").setDescription("Add a member to this ticket.").addUserOption(o=>o.setName("user").setDescription("Member to add").setRequired(true)),
@@ -26,7 +37,7 @@ const commands = [
   new SlashCommandBuilder().setName("embed").setDescription("Send a custom professional embed.").addStringOption(o=>o.setName("title").setDescription("Embed title").setRequired(true).setMaxLength(256)).addStringOption(o=>o.setName("message").setDescription("Embed text").setRequired(true).setMaxLength(4000)).addStringOption(o=>o.setName("color").setDescription("Hex color, e.g. 0B1F3A").setMaxLength(6)),
   new SlashCommandBuilder().setName("announce").setDescription("Publish an official server announcement.").addStringOption(o=>o.setName("title").setDescription("Announcement title").setRequired(true).setMaxLength(256)).addStringOption(o=>o.setName("message").setDescription("Announcement text").setRequired(true).setMaxLength(4000)).addChannelOption(o=>o.setName("channel").setDescription("Target channel; defaults to this channel")),
   new SlashCommandBuilder().setName("userinfo").setDescription("View useful member and server information.").addUserOption(o=>o.setName("user").setDescription("Member to inspect")),
-  new SlashCommandBuilder().setName("help").setDescription("Show all 25 bot commands and their purpose.")
+  new SlashCommandBuilder().setName("help").setDescription("Show the available bot commands and their purpose.")
 ].map(c=>c.toJSON());
 
 if (!process.env.DISCORD_TOKEN || !process.env.CLIENT_ID) {
