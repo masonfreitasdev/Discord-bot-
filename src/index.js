@@ -372,8 +372,12 @@ client.on(Events.InteractionCreate, async interaction => {
       return interaction.reply({ embeds: [embed("Ticket Updated", cmd === "ticket-add" ? `Added <@${user.id}> to this ticket.` : `Removed <@${user.id}> from this ticket.`)] });
     }
     if (cmd === "ticket-claim") {
-      const t = db.tickets[interaction.channelId]; t.claimedBy = interaction.user.id; saveData();
-      return interaction.reply({ embeds: [embed("Ticket Claimed", `<@${interaction.user.id}> is handling this ticket.`)] });
+      const t = db.tickets[interaction.channelId];
+      if (!t || t.status !== "open") return interaction.reply({ content: "Use this command inside an open ticket.", ephemeral: true });
+      if (t.claimedBy && t.claimedBy !== interaction.user.id) return interaction.reply({ content: `This ticket has already been claimed by <@${t.claimedBy}>.`, ephemeral: true });
+      if (t.claimedBy === interaction.user.id) return interaction.reply({ content: "You have already claimed this ticket.", ephemeral: true });
+      t.claimedBy = interaction.user.id; t.claimedAt = new Date().toISOString(); saveData();
+      return interaction.reply({ embeds: [embed("Ticket Claimed", `<@${interaction.user.id}> is now handling ticket **#${t.id || "—"}**.`)] });
     }
     if (["ban","kick","timeout","warn","warnings","clear","lock","unlock"].includes(cmd) && !modCheck(interaction)) return deny(interaction, "You need the appropriate Discord moderation permission.");
     if (cmd === "ban" || cmd === "kick" || cmd === "timeout") {
