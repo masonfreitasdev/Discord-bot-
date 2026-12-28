@@ -122,6 +122,7 @@ async function createTicket(interaction, type, subject, details) {
   );
   const ticketEmbed = embed(`FPD Support Ticket #${ticketNumber}`,
     `**Category:** ${ticketTypeLabel(type)}\n**Subject:** ${subject}\n**Ticket Owner:** <@${interaction.user.id}>\n**Status:** 🟢 Open\n\n**Request Details**\n${details}\n\nA staff member will respond here. Please keep all updates in this ticket.`);
+  ticketEmbed.setFooter({ text: "FPD • Support Ticket System" });
   await channel.send({
     content: `<@${interaction.user.id}>${staffRole ? ` <@&${staffRole}>` : ""}`,
     embeds: [ticketEmbed], components: [row],
