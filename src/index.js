@@ -105,14 +105,14 @@ const APPLICATION_QUESTIONS = {
     ["experience", "Investigation RP experience?", "Describe experience or write None.", TextInputStyle.Paragraph],
     ["evidence", "How do you handle evidence in RP?", "Explain how you keep evidence organized and fair.", TextInputStyle.Paragraph],
     ["scenario", "Witness gives conflicting information?", "Describe your in-character response.", TextInputStyle.Paragraph],
-    ["integrity", "Why are fairness and confidentiality important?", "Explain how you avoid bias and metagaming.", TextInputStyle.Paragraph],
+    ["integrity", "Why are fairness and privacy important?", "Explain how you avoid bias and metagaming.", TextInputStyle.Paragraph],
     ["availability", "Availability and timezone?", "Example: Weekdays after 4 PM, PST.", TextInputStyle.Short]
   ],
   "K9 Division": [
     ["experience", "K9 or police RP experience?", "Describe experience or write None.", TextInputStyle.Paragraph],
     ["role", "What are a K9 handler's RP responsibilities?", "Focus on teamwork, roleplay rules, and communication.", TextInputStyle.Paragraph],
     ["scenario", "How do you keep K9 RP fair and realistic?", "Describe your in-character approach.", TextInputStyle.Paragraph],
-    ["teamwork", "How do you work with officers and your K9 partner?", "Explain your communication and teamwork.", TextInputStyle.Paragraph],
+    ["teamwork", "How do you work with officers and your K9?", "Explain your communication and teamwork.", TextInputStyle.Paragraph],
     ["availability", "Availability and timezone?", "Example: Weekdays after 4 PM, PST.", TextInputStyle.Short]
   ],
   "SWAT Division": [
