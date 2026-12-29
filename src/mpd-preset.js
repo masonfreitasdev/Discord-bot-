@@ -174,4 +174,21 @@ async function handleMpdPreset(interaction) {
   });
 }
 
-module.exports = { handleMpdPreset };
+function registerMpdPreset(client) {
+  client.on("interactionCreate", async interaction => {
+    if (!interaction.isChatInputCommand() || interaction.commandName !== "mpd-preset") return;
+    try {
+      await handleMpdPreset(interaction);
+    } catch (error) {
+      console.error("MPD preset error:", error);
+      const message = "The MPD preset could not be completed. Check the bot's role hierarchy and Manage Roles / Manage Channels permissions.";
+      if (interaction.replied || interaction.deferred) {
+        await interaction.followUp({ content: message, ephemeral: true }).catch(() => {});
+      } else {
+        await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
+      }
+    }
+  });
+}
+
+module.exports = { registerMpdPreset };
