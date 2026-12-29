@@ -53,6 +53,7 @@ Using `GUILD_ID` registers commands instantly in one test server. Remove it to r
 | `/promote` | Record a member's new department rank |
 | `/demote` | Record a member's new rank and reason |
 | `/setup` | Configure log, review, staff, and department role IDs |
+| `/mpd-preset` | Preview or install the MPD role colors, department categories, channels, and access preset |
 | `/embed` | Send a custom embed |
 | `/announce` | Publish announcement in a chosen channel |
 | `/userinfo` | View member ID, join dates, rank, and warning count |

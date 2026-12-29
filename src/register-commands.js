@@ -37,6 +37,7 @@ const commands = [
   new SlashCommandBuilder().setName("embed").setDescription("Send a custom professional embed.").addStringOption(o=>o.setName("title").setDescription("Embed title").setRequired(true).setMaxLength(256)).addStringOption(o=>o.setName("message").setDescription("Embed text").setRequired(true).setMaxLength(4000)).addStringOption(o=>o.setName("color").setDescription("Hex color, e.g. 0B1F3A").setMaxLength(6)),
   new SlashCommandBuilder().setName("announce").setDescription("Publish an official server announcement.").addStringOption(o=>o.setName("title").setDescription("Announcement title").setRequired(true).setMaxLength(256)).addStringOption(o=>o.setName("message").setDescription("Announcement text").setRequired(true).setMaxLength(4000)).addChannelOption(o=>o.setName("channel").setDescription("Target channel; defaults to this channel")),
   new SlashCommandBuilder().setName("userinfo").setDescription("View useful member and server information.").addUserOption(o=>o.setName("user").setDescription("Member to inspect")),
+  new SlashCommandBuilder().setName("mpd-preset").setDescription("Preview or install the MPD roles, channels, and color preset.").addStringOption(o=>o.setName("action").setDescription("Choose preview or install").setRequired(true).addChoices({name:"Preview",value:"preview"},{name:"Install missing items",value:"install"})),
   new SlashCommandBuilder().setName("help").setDescription("Show the available bot commands and their purpose.")
 ].map(c=>c.toJSON());
 

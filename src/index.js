@@ -19,6 +19,7 @@ const DATA_FILE = path.join(__dirname, "..", "data.json");
 const BRAND = Number.parseInt(process.env.BRAND_COLOR || "0B1F3A", 16);
 const BRAND_NAME = "South Florida Roleplay";
 const { handleTicketAiMessage, isAiEnabledTicketType } = require("./ticket-ai");
+require("./mpd-preset").registerMpdPreset(client);
 
 function loadData() {
   try { return JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); }

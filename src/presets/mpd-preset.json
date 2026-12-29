@@ -1,0 +1,104 @@
+{
+  "preset": "MPD Complete Server Preset",
+  "version": "1.0.0",
+  "protectedRoles": ["Administrator", "Department Overseer"],
+  "roles": [
+    { "name": "Chief of Police", "color": "#C62828", "group": "Executive Command" },
+    { "name": "Assistant Chief", "color": "#D84343", "group": "Executive Command" },
+    { "name": "Major", "color": "#E76F51", "group": "Executive Command" },
+    { "name": "Captain", "color": "#1565C0", "group": "Command Staff" },
+    { "name": "Lieutenant", "color": "#1976D2", "group": "Command Staff" },
+    { "name": "Sergeant", "color": "#00897B", "group": "Supervisory Staff" },
+    { "name": "Corporal", "color": "#26A69A", "group": "Supervisory Staff" },
+    { "name": "Senior Officer", "color": "#2E7D32", "group": "Sworn Personnel" },
+    { "name": "Police Officer", "color": "#43A047", "group": "Sworn Personnel" },
+    { "name": "Probationary Officer", "color": "#7CB342", "group": "Sworn Personnel" },
+    { "name": "Recruit", "color": "#9E9E9E", "group": "Sworn Personnel" },
+    { "name": "SWAT Commander", "color": "#212121", "group": "SWAT Unit" },
+    { "name": "SWAT Supervisor", "color": "#424242", "group": "SWAT Unit" },
+    { "name": "SWAT Operator", "color": "#616161", "group": "SWAT Unit" },
+    { "name": "SWAT Trainee", "color": "#757575", "group": "SWAT Unit" },
+    { "name": "K-9 Supervisor", "color": "#6A1B9A", "group": "K-9 Unit" },
+    { "name": "K-9 Handler", "color": "#8E24AA", "group": "K-9 Unit" },
+    { "name": "K-9 Trainee", "color": "#AB47BC", "group": "K-9 Unit" },
+    { "name": "Detective Commander", "color": "#00695C", "group": "Detective Bureau" },
+    { "name": "Detective Supervisor", "color": "#00897B", "group": "Detective Bureau" },
+    { "name": "Senior Detective", "color": "#009688", "group": "Detective Bureau" },
+    { "name": "Detective", "color": "#26A69A", "group": "Detective Bureau" },
+    { "name": "Detective Trainee", "color": "#80CBC4", "group": "Detective Bureau" },
+    { "name": "FTO Supervisor", "color": "#AD1457", "group": "Field Training" },
+    { "name": "Field Training Officer (FTO)", "color": "#D81B60", "group": "Field Training" },
+    { "name": "FTO Candidate", "color": "#EC407A", "group": "Field Training" },
+    { "name": "Trainee", "color": "#F48FB1", "group": "Field Training" },
+    { "name": "IA Director", "color": "#795548", "group": "Internal Affairs" },
+    { "name": "IA Investigator", "color": "#8D6E63", "group": "Internal Affairs" },
+    { "name": "Recruitment Director", "color": "#F9A825", "group": "Recruitment" },
+    { "name": "Recruiter", "color": "#FBC02D", "group": "Recruitment" },
+    { "name": "Dispatch Supervisor", "color": "#0277BD", "group": "Communications" },
+    { "name": "Dispatcher", "color": "#039BE5", "group": "Communications" },
+    { "name": "Traffic Supervisor", "color": "#EF6C00", "group": "Traffic Enforcement" },
+    { "name": "Traffic Officer", "color": "#FB8C00", "group": "Traffic Enforcement" }
+  ],
+  "categories": [
+    {
+      "name": "📌・INFORMATION",
+      "access": "public",
+      "channels": ["📢・announcements", "📜・department-rules", "🎖️・rank-structure", "📖・department-handbook", "👥・department-roster", "📅・department-calendar"]
+    },
+    {
+      "name": "👑・COMMAND",
+      "access": "command",
+      "channels": ["💬・command-chat", "📋・command-meetings", "📣・leadership-notices", "⚙️・department-management"]
+    },
+    {
+      "name": "🚔・PATROL OPERATIONS",
+      "access": "sworn",
+      "channels": ["💬・patrol-chat", "📍・patrol-assignments", "📝・shift-reports", "🚨・incident-reports", "📻・radio-communications"]
+    },
+    {
+      "name": "🛡️・SWAT UNIT",
+      "access": "swat",
+      "channels": ["📢・swat-announcements", "💬・swat-chat", "👥・swat-roster", "📋・swat-briefings"]
+    },
+    {
+      "name": "🐕・K-9 UNIT",
+      "access": "k9",
+      "channels": ["📢・k9-announcements", "💬・k9-chat", "👥・k9-roster", "📋・k9-training"]
+    },
+    {
+      "name": "🔎・DETECTIVE BUREAU",
+      "access": "detectives",
+      "channels": ["📢・detective-announcements", "💬・detective-chat", "👥・detective-roster", "📁・case-management", "📝・investigation-reports"]
+    },
+    {
+      "name": "🎓・FIELD TRAINING",
+      "access": "fto",
+      "channels": ["📢・fto-announcements", "💬・fto-chat", "👥・fto-roster", "📝・training-evaluations", "📚・training-materials"]
+    },
+    {
+      "name": "⚖️・INTERNAL AFFAIRS",
+      "access": "ia",
+      "channels": ["📢・ia-announcements", "📨・ia-reports", "🔒・ia-investigations", "📋・ia-case-review"]
+    },
+    {
+      "name": "📨・RECRUITMENT",
+      "access": "recruitment",
+      "channels": ["📥・applications", "🔍・application-review", "💬・recruitment-chat", "📋・recruitment-roster"]
+    },
+    {
+      "name": "📡・COMMUNICATIONS",
+      "access": "dispatch",
+      "channels": ["📢・dispatch-announcements", "💬・dispatcher-chat", "📋・dispatch-roster", "📻・radio-procedures"]
+    },
+    {
+      "name": "🚦・TRAFFIC ENFORCEMENT",
+      "access": "traffic",
+      "channels": ["📢・traffic-announcements", "💬・traffic-chat", "👥・traffic-roster", "📝・traffic-reports"]
+    },
+    {
+      "name": "🌴・COMMUNITY",
+      "access": "public",
+      "channels": ["💬・general-chat", "🎮・erlc-chat", "📸・media", "🎫・support", "🤖・bot-commands"]
+    }
+  ]
+}
