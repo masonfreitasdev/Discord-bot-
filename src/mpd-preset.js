@@ -155,6 +155,7 @@ async function handleMpdPreset(interaction) {
         name: channelName,
         type: ChannelType.GuildText,
         parent: category.id,
+        permissionOverwrites: makeOverwrites(guild, categoryData.access),
         reason: "Install MPD server preset"
       });
       channelsCreated++;
