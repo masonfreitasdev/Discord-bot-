@@ -1,85 +1,67 @@
-# South Florida Roleplay Discord Bot 🚔
+# Shoreline Mafia ER:LC Roleplay Bot
 
-A Discord.js v14 bot with department operations, moderation, tickets, applications, and management slash commands for tickets, moderation, applications, department ranks, and polished South Florida RP embeds.
+A Discord.js v14 bot for a fictional Shoreline Mafia crew in Emergency Response: Liberty County roleplay. All gang references, ranks, territory, and activity are fictional and intended for in-game character stories only.
+
+## Commands
+
+### Crew management
+- `/gang info` — Crew profile and fictional home turf.
+- `/gang roster` — View the saved RP roster.
+- `/gang ranks` — Show the RP rank ladder.
+- `/gang rules` — Respectful, fictional ER:LC RP guidelines.
+- `/gang recruit member:@user` — Add a member as Prospect (Manage Roles required).
+- `/gang rank member:@user rank:Member` — Update a roster rank (Manage Roles required).
+- `/gang territory` — View fictional turf.
+- `/gang territory location:Chinatown, River City` — Set fictional RP turf (Manage Server required).
+- `/gang activity details:Car meet at the boardwalk` — Log a non-violent story event.
+
+### Ticket system
+- `/ticket panel` — Post the Shoreline Mafia Support Center panel (Manage Channels required).
+- Five categories: General Support, Staff Report, Crew Application, Leave of Absence, Leadership Ticket.
+- Dropdown opens a modal for the request summary, then creates a private ticket channel.
+- `/ticket claim` or the Claim button — assign a ticket to authorized staff.
+- `/ticket close` or the Close button — export the latest 100 messages as a text transcript to the configured log channel, then rename the channel and block the opener from sending.
+- `/ticket add member:@user` and `/ticket remove member:@user` — manage participants.
+- Optional environment settings: `TICKET_STAFF_ROLE_ID`, `TICKET_CATEGORY_ID`, `TICKET_LOG_CHANNEL_ID`.
+- Requires Manage Channels and permissions to view/send messages, read history, and attach transcript files. Ticket records persist in `data.json`.
+
+### Server utilities
+- `/help commands` — Command overview.
+- `/help rules` — RP conduct rules.
+- `/help training` — Basic RP scene guidance.
+- `/help divisions` — Optional fictional RP roles.
+- `/help duty` — Duty log usage.
+- `/help reports` — Private staff-report guidance.
+- `/rp announce title:... message:...` — Post an official embed (Manage Server required).
+- `/rp report details:...` — Send a private report to the server's `#staff-reports` channel.
+- `/rp loa dates:... reason:...` — Send a leave request to `#staff-reports`.
+- `/rp userinfo member:@user` — View a member's account and server info.
+- `/rp duty action:start` — Start a duty session.
+- `/rp duty action:end` — End your duty session.
+- `/rp duty action:list` — View active duty sessions.
+- `/embed title:... message:... color:...` — Post a custom embed (Manage Messages required).
+
+The bot only registers slash commands implemented in its loaded command modules. Older department-specific commands that did not have runtime handlers have been removed from registration instead of being left broken.
 
 ## Requirements
 - Node.js 20+
-- A Discord application and bot created in the Discord Developer Portal
-- Bot invited with **Manage Channels, View Channels, Send Messages, Read Message History, Attach Files, Manage Messages, Kick Members, Ban Members, Moderate Members, Manage Roles** as needed
-- Server Administrator or equivalent permissions for initial setup
+- Discord application and bot created in the Discord Developer Portal
+- Bot permissions: View Channels, Send Messages, Embed Links; Manage Messages or Manage Server only for the relevant admin commands
 
 ## Run locally
-1. Download or clone this repository.
+1. Clone or download this repository.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env`.
-4. Set `DISCORD_TOKEN`, `CLIENT_ID`, and optionally `GUILD_ID` in `.env`. Keep your token private and never commit `.env`.
-5. Register commands: `npm run register`.
-6. Start the bot: `npm start`.
+4. Set `DISCORD_TOKEN`, `CLIENT_ID`, and optionally `GUILD_ID`. Never commit or share the token.
+5. Register commands with `npm run register`.
+6. Start the bot with `npm start`.
 
-Using `GUILD_ID` registers commands instantly in one test server. Remove it to register globally (global command propagation may take longer).
-
-## Slash commands
-| Command | Purpose |
-|---|---|
-| `/onduty` | Clock in for department duty |
-| `/offduty` | Clock out and record session length |
-| `/status` | View department members currently on duty |
-| `/roster` | View recorded department ranks |
-| `/myrank` | Check your recorded department rank |
-| `/divisions` | View Patrol, CID, K9, and SWAT |
-| `/rules` | Display the 15 department rules |
-| `/report` | Submit a private department report |
-| `/complaint` | Submit a confidential department complaint |
-| `/loa` | Request a leave of absence |
-| `/training` | View department training information |
-| `/ticket` | Publish dropdown ticket panel with General Support, Application Help, Basic Questions, and staff-only escalation categories |
-| `/ticket-close` | Close ticket and send a text transcript to the configured log channel |
-| `/ticket-add` | Add a member to the current ticket |
-| `/ticket-remove` | Remove a member from the current ticket |
-| `/ticket-claim` | Claim an open ticket |
-| `/ban` | Ban a member |
-| `/kick` | Kick a member |
-| `/timeout` | Timeout a member for up to 28 days |
-| `/warn` | Record a warning |
-| `/warnings` | View recorded warnings |
-| `/clear` | Delete up to 100 recent messages |
-| `/lock` | Lock current channel for @everyone |
-| `/unlock` | Unlock current channel |
-| `/modlogs` | View recent staff/moderation logs |
-| `/application-panel` | Publish application dropdown: Police Officer, SWAT, Dispatch, Staff Team |
-| `/application-review` | View an application by ID |
-| `/application-accept` | Accept application and optionally grant configured department role |
-| `/application-deny` | Deny application with feedback |
-| `/promote` | Record a member's new department rank |
-| `/demote` | Record a member's new rank and reason |
-| `/setup` | Configure log, review, staff, and department role IDs |
-| `/embed` | Send a custom embed |
-| `/announce` | Publish announcement in a chosen channel |
-| `/userinfo` | View member ID, join dates, rank, and warning count |
-| `/help` | Show the command guide |
-
-## Configuration
-Use `/setup` as a server administrator to choose:
-- Staff role: staff ticket access and application/rank administration
-- Moderation log channel: staff actions and ticket transcripts
-- Application review channel: new application submissions
-- Department role: optional role automatically granted on application acceptance
-
-The bot also honors server-native moderation permissions for moderation commands. Configure Discord role hierarchy carefully.
-
-## Data and privacy
-Bot records are saved in `data.json` on the host: ticket status, application answers and decisions, warnings, ranks, and moderation logs. Back up this file securely. Keep application answers and transcripts out of public channels. This starter version stores locally; use persistent disk storage on your hosting provider.
-
-## AI ticket responder
-The AI responder is restricted in code to **General Support**, **Application Help**, and **Basic Questions**. It does not answer in reports, complaints, department inquiries, or ban appeals. Staff claiming a ticket or posting in it pauses AI replies. The AI cannot make moderation, application, appeal, or disciplinary decisions.
-
-To enable it, add `OPENAI_API_KEY` to the hosting provider's environment variables. `OPENAI_MODEL` is optional and defaults to `gpt-4o-mini`. Without an API key, tickets continue to work normally and the AI remains inactive. AI replies are limited per ticket and recorded in `data.json`.
+Set `GUILD_ID` to register commands in a test server quickly. Remove it for global registration, which may take longer to appear.
 
 ## Deployment
-GitHub stores and versions the code; it does not keep a Discord bot running by itself. Deploy to a Node.js host that supports persistent storage and an always-on process, add environment variables in the host dashboard, then run `npm run register` once and `npm start`. Free-tier limits and sleep policies can change, so verify current host terms before choosing one.
+GitHub stores and versions the source but does not keep a Discord bot online. Deploy it to a Node.js host that supports an always-running process and persistent storage. Add environment variables in the host dashboard, run command registration once, then start the bot.
 
-## Safety notes
-- Never share the bot token or commit a real `.env` file.
-- Test moderation and role actions in a private test server first.
-- The bot records rank labels; it does not automatically alter rank roles except for the optional department role granted on application acceptance.
-- Ticket transcript capture currently includes up to the latest 100 messages.
+The JSON database is stored as `data.json` beside the project root. Use a host with persistent disk or the data may reset when the service restarts.
+
+## Privacy and roleplay safety
+Keep all gang content fictional and within ER:LC. Respect game and Discord rules, other players, and server staff. The bot does not support real-world threats or criminal planning. Keep the Discord token private and back up `data.json` securely.

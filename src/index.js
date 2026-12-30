@@ -68,16 +68,30 @@ if (fs.existsSync(commandsPath)) {
 
 client.once(Events.ClientReady, readyClient => {
   console.log("------------------------------------");
-  console.log("South Florida Roleplay Bot ONLINE");
+  console.log("Shoreline Mafia ER:LC RP Bot ONLINE");
   console.log("Logged in as:", readyClient.user.tag);
   console.log("Bot ID:", readyClient.user.id);
   console.log("Guild count:", readyClient.guilds.cache.size);
   console.log("Loaded slash commands:", client.commands.size);
   console.log("------------------------------------");
-  readyClient.user.setActivity("South Florida Roleplay");
+  readyClient.user.setActivity("Shoreline Mafia | ER:LC RP");
 });
 
 client.on(Events.InteractionCreate, async interaction => {
+  if (interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) {
+    const ticketCommand = client.commands.get("ticket");
+    if (ticketCommand?.handleComponent && (interaction.customId || "").startsWith("sm_ticket:")) {
+      try {
+        await ticketCommand.handleComponent(interaction, client, db, saveData);
+      } catch (error) {
+        console.error("Ticket interaction failed:", error);
+        const response = { content: "Ticket action failed. Check bot permissions and logs.", ephemeral: true };
+        if (interaction.replied || interaction.deferred) await interaction.followUp(response).catch(() => {});
+        else await interaction.reply(response).catch(() => {});
+      }
+    }
+    return;
+  }
   if (!interaction.isChatInputCommand()) return;
 
   const command = client.commands.get(interaction.commandName);

@@ -1,7 +1,7 @@
 {
-  "name": "south-florida-rp-discord-bot",
+  "name": "shoreline-mafia-erlc-rp-bot",
   "version": "1.0.0",
-  "description": "Professional moderation, ticketing, applications, and department tools for South Florida Roleplay.",
+  "description": "Shoreline Mafia ER:LC roleplay bot with crew roster, ranks, fictional turf, activity records, moderation, and tickets.",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
