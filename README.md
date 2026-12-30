@@ -15,6 +15,16 @@ A Discord.js v14 bot for a fictional Shoreline Mafia crew in Emergency Response:
 - `/gang territory location:Chinatown, River City` — Set fictional RP turf (Manage Server required).
 - `/gang activity details:Car meet at the boardwalk` — Log a non-violent story event.
 
+### Ticket system
+- `/ticket panel` — Post the Shoreline Mafia Support Center panel (Manage Channels required).
+- Five categories: General Support, Staff Report, Crew Application, Leave of Absence, Leadership Ticket.
+- Dropdown opens a modal for the request summary, then creates a private ticket channel.
+- `/ticket claim` or the Claim button — assign a ticket to authorized staff.
+- `/ticket close` or the Close button — export the latest 100 messages as a text transcript to the configured log channel, then rename the channel and block the opener from sending.
+- `/ticket add member:@user` and `/ticket remove member:@user` — manage participants.
+- Optional environment settings: `TICKET_STAFF_ROLE_ID`, `TICKET_CATEGORY_ID`, `TICKET_LOG_CHANNEL_ID`.
+- Requires Manage Channels and permissions to view/send messages, read history, and attach transcript files. Ticket records persist in `data.json`.
+
 ### Server utilities
 - `/help commands` — Command overview.
 - `/help rules` — RP conduct rules.
