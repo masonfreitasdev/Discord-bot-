@@ -127,7 +127,7 @@ module.exports = {
     if (sub === "panel") {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({ content: "Manage Channels permission is required to post the ticket panel.", ephemeral: true });
       const panel = embed("SHORELINE MAFIA • SUPPORT CENTER", "Need assistance with the crew's ER:LC roleplay server? Open a private ticket using the menu below.\n\n**🎫 General Support** — questions and server help\n**🛡️ Staff Report** — report a server concern privately\n**📋 Crew Application** — apply to join the fictional RP crew\n**🗓️ Leave of Absence** — request time away\n**👑 Leadership Ticket** — leadership-level questions\n\n**Private • Organized • Staff-assisted**\nPlease open one ticket at a time and keep all content within Discord and ER:LC rules.");
-      panel.setThumbnail(interaction.client.user.displayAvatarURL()).setImage("https://dummyimage.com/1200x300/0b1f3a/9bbad1.png&text=SHORELINE+MAFIA+%7C+SUPPORT+CENTER");
+      panel.setThumbnail(interaction.client.user.displayAvatarURL());
       await interaction.channel.send({ embeds: [panel], components: panelRows() });
       return interaction.reply({ content: "Ticket panel posted.", ephemeral: true });
     }
