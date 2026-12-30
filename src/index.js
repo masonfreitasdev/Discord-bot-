@@ -78,6 +78,20 @@ client.once(Events.ClientReady, readyClient => {
 });
 
 client.on(Events.InteractionCreate, async interaction => {
+  if (interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) {
+    const ticketCommand = client.commands.get("ticket");
+    if (ticketCommand?.handleComponent && (interaction.customId || "").startsWith("sm_ticket:")) {
+      try {
+        await ticketCommand.handleComponent(interaction, client, db, saveData);
+      } catch (error) {
+        console.error("Ticket interaction failed:", error);
+        const response = { content: "Ticket action failed. Check bot permissions and logs.", ephemeral: true };
+        if (interaction.replied || interaction.deferred) await interaction.followUp(response).catch(() => {});
+        else await interaction.reply(response).catch(() => {});
+      }
+    }
+    return;
+  }
   if (!interaction.isChatInputCommand()) return;
 
   const command = client.commands.get(interaction.commandName);
