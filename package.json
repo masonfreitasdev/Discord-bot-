@@ -1,7 +1,7 @@
 {
   "name": "shoreline-mafia-erlc-rp-bot",
   "version": "1.0.0",
-  "description": "Shoreline Mafia ER:LC roleplay bot with crew roster, ranks, fictional turf, activity records, moderation, and tickets.",
+  "description": "Shoreline District ER:LC community bot for department operations, moderation, applications, and support tickets.",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
