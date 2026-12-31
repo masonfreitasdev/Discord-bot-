@@ -1,67 +1,141 @@
-# Shoreline Mafia ER:LC Roleplay Bot
+# Shoreline District Discord Bot 🚔
 
-A Discord.js v14 bot for a fictional Shoreline Mafia crew in Emergency Response: Liberty County roleplay. All gang references, ranks, territory, and activity are fictional and intended for in-game character stories only.
-
-## Commands
-
-### Crew management
-- `/gang info` — Crew profile and fictional home turf.
-- `/gang roster` — View the saved RP roster.
-- `/gang ranks` — Show the RP rank ladder.
-- `/gang rules` — Respectful, fictional ER:LC RP guidelines.
-- `/gang recruit member:@user` — Add a member as Prospect (Manage Roles required).
-- `/gang rank member:@user rank:Member` — Update a roster rank (Manage Roles required).
-- `/gang territory` — View fictional turf.
-- `/gang territory location:Chinatown, River City` — Set fictional RP turf (Manage Server required).
-- `/gang activity details:Car meet at the boardwalk` — Log a non-violent story event.
-
-### Ticket system
-- `/ticket panel` — Post the Shoreline Mafia Support Center panel (Manage Channels required).
-- Five categories: General Support, Staff Report, Crew Application, Leave of Absence, Leadership Ticket.
-- Dropdown opens a modal for the request summary, then creates a private ticket channel.
-- `/ticket claim` or the Claim button — assign a ticket to authorized staff.
-- `/ticket close` or the Close button — export the latest 100 messages as a text transcript to the configured log channel, then rename the channel and block the opener from sending.
-- `/ticket add member:@user` and `/ticket remove member:@user` — manage participants.
-- Optional environment settings: `TICKET_STAFF_ROLE_ID`, `TICKET_CATEGORY_ID`, `TICKET_LOG_CHANNEL_ID`.
-- Requires Manage Channels and permissions to view/send messages, read history, and attach transcript files. Ticket records persist in `data.json`.
-
-### Server utilities
-- `/help commands` — Command overview.
-- `/help rules` — RP conduct rules.
-- `/help training` — Basic RP scene guidance.
-- `/help divisions` — Optional fictional RP roles.
-- `/help duty` — Duty log usage.
-- `/help reports` — Private staff-report guidance.
-- `/rp announce title:... message:...` — Post an official embed (Manage Server required).
-- `/rp report details:...` — Send a private report to the server's `#staff-reports` channel.
-- `/rp loa dates:... reason:...` — Send a leave request to `#staff-reports`.
-- `/rp userinfo member:@user` — View a member's account and server info.
-- `/rp duty action:start` — Start a duty session.
-- `/rp duty action:end` — End your duty session.
-- `/rp duty action:list` — View active duty sessions.
-- `/embed title:... message:... color:...` — Post a custom embed (Manage Messages required).
-
-The bot only registers slash commands implemented in its loaded command modules. Older department-specific commands that did not have runtime handlers have been removed from registration instead of being left broken.
+A Discord.js v14 bot for **Shoreline District**, an Emergency Response: Liberty County (ERLC) roleplay community. The project is intended to support department operations, moderation, tickets, applications, rank management, and professional server embeds.
 
 ## Requirements
+
 - Node.js 20+
-- Discord application and bot created in the Discord Developer Portal
-- Bot permissions: View Channels, Send Messages, Embed Links; Manage Messages or Manage Server only for the relevant admin commands
+- A Discord application and bot created in the Discord Developer Portal
+- Bot permissions as needed: Manage Channels, View Channels, Send Messages, Read Message History, Attach Files, Manage Messages, Kick Members, Ban Members, Moderate Members, and Manage Roles
+- Server Administrator or equivalent permissions for initial setup
+
+Grant only the permissions the bot's enabled features require. Configure Discord role hierarchy carefully.
 
 ## Run locally
-1. Clone or download this repository.
+
+1. Download or clone this repository.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env`.
-4. Set `DISCORD_TOKEN`, `CLIENT_ID`, and optionally `GUILD_ID`. Never commit or share the token.
-5. Register commands with `npm run register`.
+4. Set `DISCORD_TOKEN`, `CLIENT_ID`, and optionally `GUILD_ID` in `.env`.
+5. Register slash commands with `npm run register`.
 6. Start the bot with `npm start`.
 
-Set `GUILD_ID` to register commands in a test server quickly. Remove it for global registration, which may take longer to appear.
+Never commit or share `.env` or your bot token. Setting `GUILD_ID` registers commands in one test server for faster testing. Remove it for global registration; global command propagation may take longer.
+
+## Slash commands
+
+The following is the planned Shoreline District command set. Only commands implemented and loaded by the current bot build will be registered and available in Discord.
+
+### Department operations
+
+| Command | Purpose |
+| --- | --- |
+| `/onduty` | Clock in for department duty. |
+| `/offduty` | Clock out and record session duration. |
+| `/status` | View department members currently on duty. |
+| `/roster` | View recorded department ranks and personnel. |
+| `/myrank` | Check your recorded department rank. |
+| `/divisions` | View available department divisions, such as Patrol, CID, K9, and SWAT where configured. |
+| `/rules` | Display department rules and expectations. |
+| `/report` | Submit a private department report. |
+| `/complaint` | Submit a confidential department complaint. |
+| `/loa` | Request a leave of absence. |
+| `/training` | View department training information. |
+
+### Tickets and support
+
+| Command | Purpose |
+| --- | --- |
+| `/ticket` | Publish the Shoreline District support ticket panel. |
+| `/ticket-close` | Close a ticket and send a transcript to the configured log channel. |
+| `/ticket-add` | Add a member to the current ticket. |
+| `/ticket-remove` | Remove a member from the current ticket. |
+| `/ticket-claim` | Claim an open ticket. |
+
+Suggested ticket categories include General Support, Department Applications, Staff Applications, Player Reports, Basic Questions, and Staff Escalation.
+
+### Moderation
+
+| Command | Purpose |
+| --- | --- |
+| `/ban` | Ban a member. |
+| `/kick` | Kick a member. |
+| `/timeout` | Timeout a member for up to 28 days. |
+| `/warn` | Record a warning. |
+| `/warnings` | View recorded warnings. |
+| `/clear` | Delete up to 100 recent messages. |
+| `/lock` | Lock the current channel for @everyone. |
+| `/unlock` | Unlock the current channel. |
+| `/modlogs` | View recent moderation activity. |
+
+### Applications and recruitment
+
+| Command | Purpose |
+| --- | --- |
+| `/application-panel` | Publish the Shoreline District application panel. |
+| `/application-review` | View an application by ID. |
+| `/application-accept` | Accept an application and optionally grant its configured role. |
+| `/application-deny` | Deny an application with feedback. |
+
+Application categories may include Law Enforcement, Fire & Rescue, Communications / Dispatch, Department Leadership, and Community Staff, depending on server configuration.
+
+### Management and administration
+
+| Command | Purpose |
+| --- | --- |
+| `/promote` | Record a member's new department rank. |
+| `/demote` | Record a member's new rank and reason. |
+| `/setup` | Configure log, review, staff, and department role IDs. |
+| `/embed` | Send a custom embed. |
+| `/announce` | Publish an announcement in a chosen channel. |
+| `/userinfo` | View member information, join dates, rank, and warning count. |
+| `/help` | Display the command guide. |
+
+## Configuration
+
+Use the setup command, where implemented, as a server administrator to configure:
+
+- **Staff role:** Controls access to staff ticket management, application reviews, and administrative features.
+- **Moderation log channel:** Receives staff actions and ticket transcripts.
+- **Application review channel:** Receives new application submissions.
+- **Department roles:** Roles associated with each department.
+- **Department leadership roles:** Permissions for authorized department supervisors and command staff.
+
+The bot should enforce both its own staff checks and Discord's native moderation permissions. Configure role hierarchy so the bot cannot manage roles or members above its own authority.
+
+## Data and privacy
+
+The local JSON database (such as `data.json`, if used by the current build) may store ticket records, application answers and decisions, warnings, department ranks, duty sessions, and moderation logs.
+
+- Back up persistent data securely.
+- Restrict application answers, reports, complaints, and ticket transcripts to authorized staff.
+- Use persistent disk storage on the hosting provider.
+- Do not store passwords, bot tokens, or unnecessary sensitive information in application records.
+
+Ticket transcript capture may be limited to the latest 100 messages, depending on the active ticket implementation.
 
 ## Deployment
-GitHub stores and versions the source but does not keep a Discord bot online. Deploy it to a Node.js host that supports an always-running process and persistent storage. Add environment variables in the host dashboard, run command registration once, then start the bot.
 
-The JSON database is stored as `data.json` beside the project root. Use a host with persistent disk or the data may reset when the service restarts.
+GitHub stores and versions the source code; it does not keep a Discord bot running by itself.
 
-## Privacy and roleplay safety
-Keep all gang content fictional and within ER:LC. Respect game and Discord rules, other players, and server staff. The bot does not support real-world threats or criminal planning. Keep the Discord token private and back up `data.json` securely.
+Deploy the bot to a Node.js host that supports an always-running process and persistent storage. Add the required environment variables in the host dashboard, run `npm run register` once, and then start the bot with `npm start`.
+
+Free-tier limits, sleep policies, and persistent-storage availability can change. Check the hosting provider's current terms before deploying.
+
+## Security and roleplay standards
+
+- Keep the Discord bot token private and never commit a real `.env` file.
+- Test moderation and role-management features in a private test server first.
+- Give commands and staff panels access controls appropriate to their purpose.
+- Keep department applications, reports, complaints, and transcripts confidential.
+- Follow Discord rules and ERLC community standards.
+- Use department terminology and professional emergency-services roleplay language throughout the bot.
+
+## Project information
+
+- **Project:** Shoreline District
+- **Platform:** Discord
+- **Game community:** Emergency Response: Liberty County (ERLC)
+- **Framework:** Discord.js v14
+- **Runtime:** Node.js 20+
+- **Purpose:** Department operations, community support, moderation, applications, and server management
