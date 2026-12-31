@@ -13,12 +13,12 @@ const {
   AttachmentBuilder
 } = require("discord.js");
 
-const BRAND = "SHORELINE MAFIA • ER:LC ROLEPLAY";
+const BRAND = "SHORELINE DISTRICT • ER:LC ROLEPLAY";
 const NAVY = 0x0B1F3A;
 const TYPES = {
   support: { label: "General Support", emoji: "🎫", slug: "support" },
   staff: { label: "Staff Report", emoji: "🛡️", slug: "staff-report" },
-  application: { label: "Crew Application", emoji: "📋", slug: "application" },
+  application: { label: "Department Application", emoji: "📋", slug: "application" },
   loa: { label: "Leave of Absence", emoji: "🗓️", slug: "loa" },
   leadership: { label: "Leadership Ticket", emoji: "👑", slug: "leadership" }
 };
@@ -39,13 +39,13 @@ function isStaff(member) {
 }
 function panelRows() {
   const menu = new StringSelectMenuBuilder()
-    .setCustomId("sm_ticket:select")
+    .setCustomId("sd_ticket:select")
     .setPlaceholder("Choose a ticket category…")
     .addOptions(Object.entries(TYPES).map(([value, t]) => ({ label: t.label, value, emoji: t.emoji, description: "Open a private " + t.label.toLowerCase() + " ticket" })));
   return [new ActionRowBuilder().addComponents(menu)];
 }
 async function openModal(interaction, type) {
-  const modal = new ModalBuilder().setCustomId("sm_ticket:modal:" + type).setTitle(TYPES[type].label);
+  const modal = new ModalBuilder().setCustomId("sd_ticket:modal:" + type).setTitle(TYPES[type].label);
   const topic = new TextInputBuilder().setCustomId("topic").setLabel("What do you need help with?")
     .setStyle(TextInputStyle.Paragraph).setMinLength(5).setMaxLength(1000).setRequired(true)
     .setPlaceholder("Explain your request clearly. Keep it within server rules.");
@@ -83,8 +83,8 @@ async function createTicket(interaction, type, topic, client, db, saveData) {
   store.open[interaction.user.id] = { channelId: channel.id, number, type, openerId: interaction.user.id, claimedBy: null, openedAt: Date.now() };
   saveData();
   const controls = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId("sm_ticket:claim:" + interaction.user.id).setLabel("Claim Ticket").setEmoji("🛡️").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("sm_ticket:close:" + interaction.user.id).setLabel("Close Ticket").setEmoji("🔒").setStyle(ButtonStyle.Danger)
+    new ButtonBuilder().setCustomId("sd_ticket:claim:" + interaction.user.id).setLabel("Claim Ticket").setEmoji("🛡️").setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId("sd_ticket:close:" + interaction.user.id).setLabel("Close Ticket").setEmoji("🔒").setStyle(ButtonStyle.Danger)
   );
   await channel.send({
     content: "<@" + interaction.user.id + ">" + (process.env.TICKET_STAFF_ROLE_ID ? " <@&" + process.env.TICKET_STAFF_ROLE_ID + ">" : ""),
@@ -115,7 +115,7 @@ async function closeTicket(interaction, openerId, db, saveData) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("ticket")
-    .setDescription("Shoreline Mafia premium private ticket system.")
+    .setDescription("Shoreline District private ticket system.")
     .addSubcommand(s => s.setName("panel").setDescription("Post the branded ticket panel (Manage Channels required)."))
     .addSubcommand(s => s.setName("close").setDescription("Close this ticket and send a transcript."))
     .addSubcommand(s => s.setName("claim").setDescription("Claim this ticket as staff."))
@@ -126,7 +126,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === "panel") {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({ content: "Manage Channels permission is required to post the ticket panel.", ephemeral: true });
-      const panel = embed("SHORELINE MAFIA • SUPPORT CENTER", "Need assistance with the crew's ER:LC roleplay server? Open a private ticket using the menu below.\n\n**🎫 General Support** — questions and server help\n**🛡️ Staff Report** — report a server concern privately\n**📋 Crew Application** — apply to join the fictional RP crew\n**🗓️ Leave of Absence** — request time away\n**👑 Leadership Ticket** — leadership-level questions\n\n**Private • Organized • Staff-assisted**\nPlease open one ticket at a time and keep all content within Discord and ER:LC rules.");
+      const panel = embed("SHORELINE DISTRICT • SUPPORT CENTER", "Need assistance with the Shoreline District ER:LC roleplay server? Open a private ticket using the menu below.\n\n**🎫 General Support** — questions and server help\n**🛡️ Staff Report** — report a server concern privately\n**📋 Department Application** — apply to apply to an ER:LC department\n**🗓️ Leave of Absence** — request time away\n**👑 Leadership Ticket** — leadership-level questions\n\n**Private • Organized • Staff-assisted**\nPlease open one ticket at a time and keep all content within Discord and ER:LC rules.");
       panel.setThumbnail(interaction.client.user.displayAvatarURL());
       await interaction.channel.send({ embeds: [panel], components: panelRows() });
       return interaction.reply({ content: "Ticket panel posted.", ephemeral: true });
@@ -155,15 +155,15 @@ module.exports = {
   },
 
   async handleComponent(interaction, client, db, saveData) {
-    if (interaction.isStringSelectMenu() && interaction.customId === "sm_ticket:select") {
+    if (interaction.isStringSelectMenu() && interaction.customId === "sd_ticket:select") {
       return openModal(interaction, interaction.values[0]);
     }
-    if (interaction.isModalSubmit() && interaction.customId.startsWith("sm_ticket:modal:")) {
+    if (interaction.isModalSubmit() && interaction.customId.startsWith("sd_ticket:modal:")) {
       const type = interaction.customId.split(":")[2];
       if (!TYPES[type]) return interaction.reply({ content: "Unknown ticket category.", ephemeral: true });
       return createTicket(interaction, type, interaction.fields.getTextInputValue("topic"), client, db, saveData);
     }
-    if (interaction.isButton() && interaction.customId.startsWith("sm_ticket:")) {
+    if (interaction.isButton() && interaction.customId.startsWith("sd_ticket:")) {
       const [, action, openerId] = interaction.customId.split(":");
       if (action === "claim") {
         if (!isStaff(interaction.member)) return interaction.reply({ content: "Authorized ticket staff only.", ephemeral: true });
