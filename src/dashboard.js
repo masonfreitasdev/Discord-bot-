@@ -29,7 +29,11 @@ function createDashboard(client, db, saveData) {
     const token = cookie(req);
     if (!token) return null;
     const [id, signature] = token.split(".");
-    if (!id || !signature || !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(sign(id)))) return null;
+    if (!id || !signature) return null;
+    const expected = sign(id);
+    const suppliedBuffer = Buffer.from(signature);
+    const expectedBuffer = Buffer.from(expected);
+    if (suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) return null;
     const session = sessions.get(id);
     if (!session || session.expiresAt < Date.now()) {
       sessions.delete(id);
@@ -47,7 +51,7 @@ function createDashboard(client, db, saveData) {
   function safeCount(value) { return value && typeof value === "object" ? Object.keys(value).length : 0; }
 
   app.get("/auth/login", (req, res) => {
-    if (!clientId || !clientSecret || !secret) return res.status(503).send("Dashboard OAuth is not configured. Set CLIENT_ID, DISCORD_CLIENT_SECRET and DASHBOARD_SESSION_SECRET.");
+    if (!clientId || !clientSecret || !secret || admins.size === 0) return res.status(503).send("Dashboard OAuth is not configured. Set CLIENT_ID, DISCORD_CLIENT_SECRET, DASHBOARD_SESSION_SECRET and DASHBOARD_ADMIN_IDS.");
     const state = crypto.randomBytes(24).toString("hex");
     states.set(state, Date.now() + 10 * 60 * 1000);
     const url = new URL("https://discord.com/oauth2/authorize");
@@ -83,7 +87,8 @@ function createDashboard(client, db, saveData) {
       if (!userResponse.ok || !admins.has(user.id)) return res.status(403).send("This Discord account is not authorized to access Shoreline District administration.");
       const id = crypto.randomBytes(32).toString("hex");
       sessions.set(id, { user: { id: user.id, username: user.username, global_name: user.global_name, avatar: user.avatar }, expiresAt: Date.now() + 8 * 60 * 60 * 1000 });
-      res.setHeader("Set-Cookie", `${cookieName}=${id}.${sign(id)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=28800`);
+      const secure = req.secure ? "; Secure" : "";
+      res.setHeader("Set-Cookie", `${cookieName}=${id}.${sign(id)}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=28800`);
       res.redirect("/");
     } catch (error) {
       console.error("Dashboard OAuth error:", error);
@@ -94,7 +99,7 @@ function createDashboard(client, db, saveData) {
   app.post("/auth/logout", (req, res) => {
     const token = cookie(req);
     if (token) sessions.delete(token.split(".")[0]);
-    res.setHeader("Set-Cookie", `${cookieName}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`);
+    res.setHeader("Set-Cookie", `${cookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
     res.json({ ok: true });
   });
 
@@ -133,6 +138,24 @@ function createDashboard(client, db, saveData) {
     res.json({ entries: rows.sort((a, b) => b.at - a.at).slice(0, 100) });
   });
 
+  app.get("/api/departments", requireAuth, (req, res) => {
+    const rows = [];
+    for (const [guildId, departments] of Object.entries(db.departments || {})) {
+      for (const [key, department] of Object.entries(departments || {})) {
+        const members = Object.entries(department.members || {}).map(([userId, member]) => ({
+          userId, rank: member.rank || "Member", joinedAt: member.joinedAt || null
+        }));
+        rows.push({ guildId, key, name: department.name || key, memberCount: members.length, members });
+      }
+    }
+    res.json({ departments: rows.sort((a, b) => a.name.localeCompare(b.name)) });
+  });
+
+  app.get("/api/sessions", requireAuth, (req, res) => {
+    const rows = Object.entries(db.sessions || {}).map(([guildId, session]) => ({ guildId, ...session }));
+    res.json({ sessions: rows });
+  });
+
   app.post("/api/announce", requireAuth, async (req, res) => {
     const { guildId, channelId, title, message } = req.body || {};
     if (![guildId, channelId, title, message].every(v => typeof v === "string" && v.trim()) || title.length > 200 || message.length > 3500) return res.status(400).json({ error: "Provide a guild, channel, title and message within the allowed lengths." });
@@ -141,13 +164,13 @@ function createDashboard(client, db, saveData) {
       const member = await guild.members.fetch(req.dashboardUser.id);
       if (!member.permissions.has("ManageGuild")) return res.status(403).json({ error: "Manage Server permission is required." });
       const channel = await guild.channels.fetch(channelId);
-      if (!channel?.isTextBased()) return res.status(400).json({ error: "The selected channel is not a text channel." });
+      if (!channel?.isTextBased() || !channel.guild || channel.guild.id !== guild.id) return res.status(400).json({ error: "The selected channel is not a text channel in that server." });
       const { EmbedBuilder } = require("discord.js");
       await channel.send({ embeds: [new EmbedBuilder().setColor(0x17365D).setTitle(title.trim()).setDescription(message.trim()).setFooter({ text: "SHORELINE DISTRICT • OFFICIAL ANNOUNCEMENT" }).setTimestamp()] });
       res.json({ ok: true });
     } catch (error) {
       console.error("Dashboard announcement failed:", error);
-      res.status(500).json({ error: "Announcement could not be sent. Check bot channel permissions." });
+      res.status(500).json({ error: "Announcement could not be sent. Check bot and channel permissions." });
     }
   });
 
