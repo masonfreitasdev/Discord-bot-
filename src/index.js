@@ -87,7 +87,8 @@ client.on(Events.MessageCreate, async message => {
     console.error("Anti-ping couldn't delete message. Check Manage Messages permission:", error);
   }
 });
-\nclient.once(Events.ClientReady, readyClient => {
+
+client.once(Events.ClientReady, readyClient => {
   console.log("------------------------------------");
   console.log("South Florida Roleplay Bot ONLINE");
   console.log("Logged in as:", readyClient.user.tag);
