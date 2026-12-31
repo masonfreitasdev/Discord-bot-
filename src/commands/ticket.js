@@ -67,8 +67,9 @@ async function createTicket(interaction, type, topic, client, db, saveData) {
     { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] },
     { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.AttachFiles] }
   ];
-  if (process.env.TICKET_STAFF_ROLE_ID && guild.roles.cache.has(process.env.TICKET_STAFF_ROLE_ID)) {
-    overwrites.push({ id: process.env.TICKET_STAFF_ROLE_ID, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
+  const accessRoles = [...new Set([process.env.TICKET_STAFF_ROLE_ID, process.env.TICKET_SUPPORT_ROLE_ID].filter(Boolean))];
+  for (const roleId of accessRoles) {
+    if (guild.roles.cache.has(roleId)) overwrites.push({ id: roleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
   }
   let parent = process.env.TICKET_CATEGORY_ID && guild.channels.cache.get(process.env.TICKET_CATEGORY_ID);
   if (parent?.type !== ChannelType.GuildCategory) parent = null;
@@ -87,7 +88,7 @@ async function createTicket(interaction, type, topic, client, db, saveData) {
     new ButtonBuilder().setCustomId("sm_ticket:close:" + interaction.user.id).setLabel("Close Ticket").setEmoji("🔒").setStyle(ButtonStyle.Danger)
   );
   await channel.send({
-    content: "<@" + interaction.user.id + ">" + (process.env.TICKET_STAFF_ROLE_ID ? " <@&" + process.env.TICKET_STAFF_ROLE_ID + ">" : ""),
+    content: "<@" + interaction.user.id + ">" + (process.env.TICKET_SUPPORT_ROLE_ID ? " <@&" + process.env.TICKET_SUPPORT_ROLE_ID + ">" : ""),
     embeds: [embed("🎫 " + t.label + " • Ticket #" + number, "**Opened by:** <@" + interaction.user.id + ">\n**Category:** " + t.label + "\n**Status:** Open\n\n**Request details**\n" + topic + "\n\nA staff member will respond when available. Please keep this channel respectful and on-topic.")],
     components: [controls]
   });
