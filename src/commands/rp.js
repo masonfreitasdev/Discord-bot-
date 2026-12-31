@@ -4,7 +4,7 @@ const {
   PermissionFlagsBits
 } = require("discord.js");
 
-const BRAND = "Shoreline Mafia • ER:LC RP";
+const BRAND = "Shoreline District • ER:LC Roleplay";
 const BLUE = 0x102A43;
 const MAX_TEXT = 1500;
 
@@ -32,7 +32,7 @@ async function sendToStaff(interaction, title, description) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("rp")
-    .setDescription("Shoreline Mafia ER:LC roleplay server utilities.")
+    .setDescription("Shoreline District ER:LC community utilities.")
     .addSubcommand(s => s.setName("announce").setDescription("Post an official RP announcement (Manage Server).")
       .addStringOption(o => o.setName("title").setDescription("Announcement title").setRequired(true).setMaxLength(200))
       .addStringOption(o => o.setName("message").setDescription("Announcement text").setRequired(true).setMaxLength(3500))
