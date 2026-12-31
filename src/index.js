@@ -16,7 +16,7 @@ if (!TOKEN) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
 });
 
 client.commands = new Collection();
@@ -66,7 +66,28 @@ if (fs.existsSync(commandsPath)) {
   }
 }
 
-client.once(Events.ClientReady, readyClient => {
+
+// Anti-ping enforcement for the configured protected role.
+client.on(Events.MessageCreate, async message => {
+  if (!message.guild || message.author.bot) return;
+  const protectedRoleId = db.antipingRoles?.[message.guild.id];
+  if (!protectedRoleId) return;
+  // Let server managers/moderators bypass enforcement.
+  if (message.member?.permissions.has("ManageMessages") || message.member?.permissions.has("Administrator")) return;
+  const rolePinged = message.mentions.roles.has(protectedRoleId);
+  const protectedMemberPinged = message.mentions.members.some(member => member.roles.cache.has(protectedRoleId));
+  if (!rolePinged && !protectedMemberPinged) return;
+  try {
+    await message.delete();
+    await message.channel.send({
+      content: `🛡️ ${message.author}, pings to members with the protected role are blocked here.`,
+      allowedMentions: { users: [message.author.id], parse: [] }
+    }).then(msg => setTimeout(() => msg.delete().catch(() => {}), 7000)).catch(() => {});
+  } catch (error) {
+    console.error("Anti-ping couldn't delete message. Check Manage Messages permission:", error);
+  }
+});
+\nclient.once(Events.ClientReady, readyClient => {
   console.log("------------------------------------");
   console.log("South Florida Roleplay Bot ONLINE");
   console.log("Logged in as:", readyClient.user.tag);
