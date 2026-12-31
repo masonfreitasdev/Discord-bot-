@@ -21,7 +21,7 @@ const client = new Client({
 
 client.commands = new Collection();
 
-// Simple JSON data store; no AI ticket bot or ticket AI module.
+// Simple JSON data store.
 const DATA_FILE = path.join(__dirname, "..", "data.json");
 
 function loadData() {
