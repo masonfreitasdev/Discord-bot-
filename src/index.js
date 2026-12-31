@@ -68,19 +68,19 @@ if (fs.existsSync(commandsPath)) {
 
 client.once(Events.ClientReady, readyClient => {
   console.log("------------------------------------");
-  console.log("Shoreline Mafia ER:LC RP Bot ONLINE");
+  console.log("Shoreline District ER:LC Bot ONLINE");
   console.log("Logged in as:", readyClient.user.tag);
   console.log("Bot ID:", readyClient.user.id);
   console.log("Guild count:", readyClient.guilds.cache.size);
   console.log("Loaded slash commands:", client.commands.size);
   console.log("------------------------------------");
-  readyClient.user.setActivity("Shoreline Mafia | ER:LC RP");
+  readyClient.user.setActivity("Shoreline District | ER:LC RP");
 });
 
 client.on(Events.InteractionCreate, async interaction => {
   if (interaction.isButton() || interaction.isStringSelectMenu() || interaction.isModalSubmit()) {
     const ticketCommand = client.commands.get("ticket");
-    if (ticketCommand?.handleComponent && (interaction.customId || "").startsWith("sm_ticket:")) {
+    if (ticketCommand?.handleComponent && (interaction.customId || "").startsWith("sd_ticket:")) {
       try {
         await ticketCommand.handleComponent(interaction, client, db, saveData);
       } catch (error) {
