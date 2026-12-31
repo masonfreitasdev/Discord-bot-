@@ -12,6 +12,7 @@ const {
   PermissionFlagsBits,
   AttachmentBuilder
 } = require("discord.js");
+const crypto = require("node:crypto");
 
 const BRAND = "SHORELINE DISTRICT • ER:LC ROLEPLAY";
 const NAVY = 0x0B1F3A;
@@ -30,6 +31,7 @@ function getStore(db, guildId) {
   db.tickets ||= {};
   db.tickets[guildId] ||= { open: {}, counter: 0 };
   db.tickets[guildId].open ||= {};
+  db.tickets[guildId].transcripts ||= [];
   return db.tickets[guildId];
 }
 function isStaff(member) {
@@ -93,6 +95,26 @@ async function createTicket(interaction, type, topic, client, db, saveData) {
   });
   return interaction.reply({ content: "Your private ticket has been created: <#" + channel.id + ">", ephemeral: true });
 }
+function transcriptKey() {
+  const raw = process.env.TICKET_TRANSCRIPT_KEY;
+  if (!raw || !/^[a-f0-9]{64}$/i.test(raw)) return null;
+  return Buffer.from(raw, "hex");
+}
+function encryptTranscript(text) {
+  const key = transcriptKey();
+  if (!key) return null;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(text, "utf8"), cipher.final()]);
+  return { iv: iv.toString("hex"), tag: cipher.getAuthTag().toString("hex"), data: encrypted.toString("base64") };
+}
+function decryptTranscript(record) {
+  const key = transcriptKey();
+  if (!key) throw new Error("TICKET_TRANSCRIPT_KEY is missing or invalid.");
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(record.iv, "hex"));
+  decipher.setAuthTag(Buffer.from(record.tag, "hex"));
+  return Buffer.concat([decipher.update(Buffer.from(record.data, "base64")), decipher.final()]);
+}
 async function closeTicket(interaction, openerId, db, saveData) {
   const store = getStore(db, interaction.guildId);
   const record = Object.values(store.open).find(t => t.channelId === interaction.channelId);
@@ -104,8 +126,17 @@ async function closeTicket(interaction, openerId, db, saveData) {
   const messages = await interaction.channel.messages.fetch({ limit: 100 }).catch(() => null);
   let transcript = "Ticket #" + record.number + " transcript\nChannel: " + interaction.channel.name + "\nClosed by: " + interaction.user.tag + "\n\n";
   if (messages) transcript += [...messages.values()].sort((a,b)=>a.createdTimestamp-b.createdTimestamp).map(m => "[" + new Date(m.createdTimestamp).toISOString() + "] " + m.author.tag + ": " + (m.content || "[attachment/embed]") + (m.attachments.size ? " Attachments: " + [...m.attachments.values()].map(a=>a.url).join(", ") : "")).join("\n");
+  const encrypted = encryptTranscript(transcript);
+  if (encrypted) {
+    store.transcripts.push({ number: record.number, type: record.type, openerId: record.openerId, closedBy: interaction.user.id, closedAt: Date.now(), ...encrypted });
+    if (store.transcripts.length > 100) store.transcripts.splice(0, store.transcripts.length - 100);
+  }
   const logChannel = process.env.TICKET_LOG_CHANNEL_ID && interaction.guild.channels.cache.get(process.env.TICKET_LOG_CHANNEL_ID);
-  if (logChannel?.isTextBased()) await logChannel.send({ embeds: [embed("Ticket Closed • #" + record.number, "**Category:** " + TYPES[record.type].label + "\n**Opened by:** <@" + record.openerId + ">\n**Closed by:** <@" + interaction.user.id + ">")], files: [new AttachmentBuilder(Buffer.from(transcript, "utf8"), { name: "ticket-" + record.number + "-transcript.txt" })] }).catch(console.error);
+  if (logChannel?.isTextBased()) {
+    const files = encrypted ? [new AttachmentBuilder(Buffer.from(JSON.stringify({ algorithm: "AES-256-GCM", ...encrypted }, null, 2), "utf8"), { name: "ticket-" + record.number + "-encrypted.json" })] : [];
+    await logChannel.send({ embeds: [embed("Ticket Closed • #" + record.number, "**Category:** " + TYPES[record.type].label + "\n**Opened by:** <@" + record.openerId + ">\n**Closed by:** <@" + interaction.user.id + ">\n**Transcript:** " + (encrypted ? "Encrypted and stored. Use /ticket transcript to retrieve it." : "Not saved: configure a valid TICKET_TRANSCRIPT_KEY."))], files }).catch(console.error);
+  }
+  saveData();
   delete store.open[record.openerId];
   saveData();
   await interaction.editReply("Ticket closed. Transcript was sent to the configured log channel, if available. This channel will be archived shortly.");
@@ -120,10 +151,24 @@ module.exports = {
     .addSubcommand(s => s.setName("close").setDescription("Close this ticket and send a transcript."))
     .addSubcommand(s => s.setName("claim").setDescription("Claim this ticket as staff."))
     .addSubcommand(s => s.setName("add").setDescription("Add a member to this ticket.").addUserOption(o => o.setName("member").setDescription("Member to add").setRequired(true)))
-    .addSubcommand(s => s.setName("remove").setDescription("Remove a member from this ticket.").addUserOption(o => o.setName("member").setDescription("Member to remove").setRequired(true))),
+    .addSubcommand(s => s.setName("remove").setDescription("Remove a member from this ticket.").addUserOption(o => o.setName("member").setDescription("Member to remove").setRequired(true)))
+    .addSubcommand(s => s.setName("transcript").setDescription("Retrieve a decrypted closed-ticket transcript.").addStringOption(o => o.setName("number").setDescription("Ticket number, e.g. 0001").setRequired(true))),
 
   async execute(interaction, client, db, saveData) {
     const sub = interaction.options.getSubcommand();
+    if (sub === "transcript") {
+      if (!isStaff(interaction.member)) return interaction.reply({ content: "Authorized ticket staff only.", ephemeral: true });
+      const store = getStore(db, interaction.guildId);
+      const number = interaction.options.getString("number", true).replace(/^#/, "");
+      const record = store.transcripts.find(t => t.number === number);
+      if (!record) return interaction.reply({ content: "No encrypted transcript found for ticket #" + number + ".", ephemeral: true });
+      try {
+        const clear = decryptTranscript(record);
+        return interaction.reply({ content: "Decrypted transcript for ticket #" + number + ". Keep this file confidential.", files: [new AttachmentBuilder(clear, { name: "ticket-" + number + "-transcript.txt" })], ephemeral: true });
+      } catch (error) {
+        return interaction.reply({ content: "Unable to decrypt transcript. Check that TICKET_TRANSCRIPT_KEY matches the key used when it was encrypted.", ephemeral: true });
+      }
+    }
     if (sub === "panel") {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({ content: "Manage Channels permission is required to post the ticket panel.", ephemeral: true });
       const panel = embed("SHORELINE DISTRICT • SUPPORT CENTER", "Need assistance with the Shoreline District ER:LC roleplay server? Open a private ticket using the menu below.\n\n**🎫 General Support** — questions and server help\n**🛡️ Staff Report** — report a server concern privately\n**📋 Department Application** — apply to apply to an ER:LC department\n**🗓️ Leave of Absence** — request time away\n**👑 Leadership Ticket** — leadership-level questions\n\n**Private • Organized • Staff-assisted**\nPlease open one ticket at a time and keep all content within Discord and ER:LC rules.");
