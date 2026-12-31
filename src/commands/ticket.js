@@ -13,12 +13,12 @@ const {
   AttachmentBuilder
 } = require("discord.js");
 
-const BRAND = "SHORELINE MAFIA • ER:LC ROLEPLAY";
+const BRAND = "SHORELINE DISTRICT • ER:LC ROLEPLAY";
 const NAVY = 0x0B1F3A;
 const TYPES = {
   support: { label: "General Support", emoji: "🎫", slug: "support" },
   staff: { label: "Staff Report", emoji: "🛡️", slug: "staff-report" },
-  application: { label: "Crew Application", emoji: "📋", slug: "application" },
+  application: { label: "Department Application", emoji: "📋", slug: "department-application" },
   loa: { label: "Leave of Absence", emoji: "🗓️", slug: "loa" },
   leadership: { label: "Leadership Ticket", emoji: "👑", slug: "leadership" }
 };
@@ -67,8 +67,9 @@ async function createTicket(interaction, type, topic, client, db, saveData) {
     { id: interaction.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] },
     { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.ManageChannels, PermissionFlagsBits.AttachFiles] }
   ];
-  if (process.env.TICKET_STAFF_ROLE_ID && guild.roles.cache.has(process.env.TICKET_STAFF_ROLE_ID)) {
-    overwrites.push({ id: process.env.TICKET_STAFF_ROLE_ID, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
+  const accessRoles = [...new Set([process.env.TICKET_STAFF_ROLE_ID, process.env.TICKET_SUPPORT_ROLE_ID].filter(Boolean))];
+  for (const roleId of accessRoles) {
+    if (guild.roles.cache.has(roleId)) overwrites.push({ id: roleId, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] });
   }
   let parent = process.env.TICKET_CATEGORY_ID && guild.channels.cache.get(process.env.TICKET_CATEGORY_ID);
   if (parent?.type !== ChannelType.GuildCategory) parent = null;
@@ -87,7 +88,7 @@ async function createTicket(interaction, type, topic, client, db, saveData) {
     new ButtonBuilder().setCustomId("sm_ticket:close:" + interaction.user.id).setLabel("Close Ticket").setEmoji("🔒").setStyle(ButtonStyle.Danger)
   );
   await channel.send({
-    content: "<@" + interaction.user.id + ">" + (process.env.TICKET_STAFF_ROLE_ID ? " <@&" + process.env.TICKET_STAFF_ROLE_ID + ">" : ""),
+    content: "<@" + interaction.user.id + ">" + (process.env.TICKET_SUPPORT_ROLE_ID ? " <@&" + process.env.TICKET_SUPPORT_ROLE_ID + ">" : ""),
     embeds: [embed("🎫 " + t.label + " • Ticket #" + number, "**Opened by:** <@" + interaction.user.id + ">\n**Category:** " + t.label + "\n**Status:** Open\n\n**Request details**\n" + topic + "\n\nA staff member will respond when available. Please keep this channel respectful and on-topic.")],
     components: [controls]
   });
@@ -115,7 +116,7 @@ async function closeTicket(interaction, openerId, db, saveData) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("ticket")
-    .setDescription("Shoreline Mafia premium private ticket system.")
+    .setDescription("Shoreline District private ticket system.")
     .addSubcommand(s => s.setName("panel").setDescription("Post the branded ticket panel (Manage Channels required)."))
     .addSubcommand(s => s.setName("close").setDescription("Close this ticket and send a transcript."))
     .addSubcommand(s => s.setName("claim").setDescription("Claim this ticket as staff."))
@@ -126,7 +127,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === "panel") {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({ content: "Manage Channels permission is required to post the ticket panel.", ephemeral: true });
-      const panel = embed("SHORELINE MAFIA • SUPPORT CENTER", "Need assistance with the crew's ER:LC roleplay server? Open a private ticket using the menu below.\n\n**🎫 General Support** — questions and server help\n**🛡️ Staff Report** — report a server concern privately\n**📋 Crew Application** — apply to join the fictional RP crew\n**🗓️ Leave of Absence** — request time away\n**👑 Leadership Ticket** — leadership-level questions\n\n**Private • Organized • Staff-assisted**\nPlease open one ticket at a time and keep all content within Discord and ER:LC rules.");
+      const panel = embed("SHORELINE DISTRICT • SUPPORT CENTER", "Need assistance with the Shoreline District ER:LC community? Open a private ticket using the menu below.\n\n**🎫 General Support** — questions and server help\n**🛡️ Staff Report** — report a server concern privately\n**📋 Department Application** — apply to join a roleplay department\n**🗓️ Leave of Absence** — request time away\n**👑 Leadership Ticket** — leadership-level questions\n\n**Private • Organized • Staff-assisted**\nPlease open one ticket at a time and keep all content within Discord and ER:LC rules.");
       panel.setThumbnail(interaction.client.user.displayAvatarURL());
       await interaction.channel.send({ embeds: [panel], components: panelRows() });
       return interaction.reply({ content: "Ticket panel posted.", ephemeral: true });
