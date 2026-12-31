@@ -116,7 +116,7 @@ async function closeTicket(interaction, openerId, db, saveData) {
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("ticket")
-    .setDescription("Shoreline Mafia premium private ticket system.")
+    .setDescription("Shoreline District private ticket system.")
     .addSubcommand(s => s.setName("panel").setDescription("Post the branded ticket panel (Manage Channels required)."))
     .addSubcommand(s => s.setName("close").setDescription("Close this ticket and send a transcript."))
     .addSubcommand(s => s.setName("claim").setDescription("Claim this ticket as staff."))
