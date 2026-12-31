@@ -40,4 +40,4 @@ module.exports = {
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();
     const pages = {
-      commands: "**/ticket panel** — publish the private support panel\\n**/ticket close** — close a ticket\\n**/ticket claim** — claim a ticket as staff\\n**/ticket add** and **/ticket remove** — manage ticket access\\n**/help rules, training, divisions, duty, reports** — server guidance",
+      commands: "**/ticket panel** — publish the private support panel\n**/ticket close** — close a ticket\n**/ticket claim** — claim a ticket as staff\n**/ticket add** and **/ticket remove** — manage ticket access\n**/help rules, training, divisions, duty, reports** — server guidance",
