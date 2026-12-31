@@ -53,7 +53,7 @@ module.exports = {
       .setColor(parseInt(normalizedColor, 16))
       .setTitle(title)
       .setDescription(message)
-      .setFooter({ text: "Shoreline Mafia • ER:LC Roleplay" })
+      .setFooter({ text: "Shoreline District • Emergency Response: Liberty County" })
       .setTimestamp();
 
     try {
