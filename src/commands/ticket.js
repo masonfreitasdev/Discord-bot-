@@ -13,12 +13,12 @@ const {
   AttachmentBuilder
 } = require("discord.js");
 
-const BRAND = "SHORELINE MAFIA • ER:LC ROLEPLAY";
+const BRAND = "SHORELINE DISTRICT • ER:LC ROLEPLAY";
 const NAVY = 0x0B1F3A;
 const TYPES = {
   support: { label: "General Support", emoji: "🎫", slug: "support" },
   staff: { label: "Staff Report", emoji: "🛡️", slug: "staff-report" },
-  application: { label: "Crew Application", emoji: "📋", slug: "application" },
+  application: { label: "Department Application", emoji: "📋", slug: "department-application" },
   loa: { label: "Leave of Absence", emoji: "🗓️", slug: "loa" },
   leadership: { label: "Leadership Ticket", emoji: "👑", slug: "leadership" }
 };
@@ -126,7 +126,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     if (sub === "panel") {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({ content: "Manage Channels permission is required to post the ticket panel.", ephemeral: true });
-      const panel = embed("SHORELINE MAFIA • SUPPORT CENTER", "Need assistance with the crew's ER:LC roleplay server? Open a private ticket using the menu below.\n\n**🎫 General Support** — questions and server help\n**🛡️ Staff Report** — report a server concern privately\n**📋 Crew Application** — apply to join the fictional RP crew\n**🗓️ Leave of Absence** — request time away\n**👑 Leadership Ticket** — leadership-level questions\n\n**Private • Organized • Staff-assisted**\nPlease open one ticket at a time and keep all content within Discord and ER:LC rules.");
+      const panel = embed("SHORELINE DISTRICT • SUPPORT CENTER", "Need assistance with the Shoreline District ER:LC community? Open a private ticket using the menu below.\n\n**🎫 General Support** — questions and server help\n**🛡️ Staff Report** — report a server concern privately\n**📋 Department Application** — apply to join a roleplay department\n**🗓️ Leave of Absence** — request time away\n**👑 Leadership Ticket** — leadership-level questions\n\n**Private • Organized • Staff-assisted**\nPlease open one ticket at a time and keep all content within Discord and ER:LC rules.");
       panel.setThumbnail(interaction.client.user.displayAvatarURL());
       await interaction.channel.send({ embeds: [panel], components: panelRows() });
       return interaction.reply({ content: "Ticket panel posted.", ephemeral: true });
