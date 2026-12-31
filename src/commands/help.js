@@ -1,43 +1,24 @@
-const {
-  SlashCommandBuilder,
-  EmbedBuilder,
-  PermissionFlagsBits
-} = require("discord.js");
-
+const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
 const BRAND = "Shoreline District • ER:LC RP";
 const BLUE = 0x102A43;
-
-function embed(title, description) {
-  return new EmbedBuilder()
-    .setColor(BLUE)
-    .setTitle(title)
-    .setDescription(description)
-    .setFooter({ text: BRAND })
-    .setTimestamp();
-}
-
-function guildStore(db, guildId) {
-  if (!db.guilds) db.guilds = {};
-  if (!db.guilds[guildId]) db.guilds[guildId] = { duty: {}, reports: [], loa: [] };
-  const store = db.guilds[guildId];
-  if (!store.duty) store.duty = {};
-  if (!store.reports) store.reports = [];
-  if (!store.loa) store.loa = [];
-  return store;
-}
-
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("help")
-    .setDescription("Show available Shoreline District RP bot commands.")
-    .addSubcommand(s => s.setName("commands").setDescription("List bot features."))
-    .addSubcommand(s => s.setName("rules").setDescription("Display the RP conduct rules."))
-    .addSubcommand(s => s.setName("training").setDescription("Show basic ER:LC department training guidance."))
-    .addSubcommand(s => s.setName("divisions").setDescription("Show optional department divisions."))
-    .addSubcommand(s => s.setName("duty").setDescription("Show duty log command guidance."))
-    .addSubcommand(s => s.setName("reports").setDescription("Explain how to submit a private staff report.")),
-
+    .setDescription("Show Shoreline District bot command guidance.")
+    .addSubcommand(s => s.setName("commands").setDescription("List available commands."))
+    .addSubcommand(s => s.setName("rules").setDescription("Show community conduct guidance."))
+    .addSubcommand(s => s.setName("training").setDescription("Show basic ER:LC training guidance."))
+    .addSubcommand(s => s.setName("duty").setDescription("Explain duty logging."))
+    .addSubcommand(s => s.setName("reports").setDescription("Explain private staff reports.")),
   async execute(interaction) {
     const sub = interaction.options.getSubcommand();
     const pages = {
-      commands: "**/ticket panel** — publish the private support panel\n**/ticket close** — close a ticket\n**/ticket claim** — claim a ticket as staff\n**/ticket add** and **/ticket remove** — manage ticket access\n**/help rules, training, divisions, duty, reports** — server guidance",
+      commands: "**Moderation:** /purge, /slowmode, /lock, /unlock, /timeout, /untimeout, /kick, /ban, /unban, /warn, /warnings, /clearwarnings, /nick, /roleadd, /roleremove\n\n**Community:** /poll, /suggest, /bugreport, /announce, /say, /embed\n\n**Information:** /ping, /serverinfo, /memberinfo, /avatar, /roleinfo\n\n**ER:LC utilities:** /rp announce, /rp report, /rp loa, /rp userinfo, /rp duty\n\n**Support:** /ticket panel, /ticket close, /ticket claim, /ticket add, /ticket remove",
+      rules: "Keep roleplay respectful and realistic. Follow Discord Terms of Service, Roblox rules, and staff instructions. Do not spam, harass, exploit, or misuse support channels.",
+      training: "Follow your department's current training guide and trainer instructions. All scenarios must remain within ER:LC and platform rules.",
+      duty: "Use /rp duty with Start, End, or List active to track your server duty sessions.",
+      reports: "Use /rp report to send a private concern to staff. Use /bugreport for technical issues."
+    };
+    return interaction.reply({ embeds: [new EmbedBuilder().setColor(BLUE).setTitle("Shoreline District | Help").setDescription(pages[sub] || pages.commands).setFooter({ text: BRAND })], ephemeral: true });
+  }
+};
