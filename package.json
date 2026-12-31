@@ -1,5 +1,5 @@
 {
-  "name": "shoreline-mafia-erlc-rp-bot",
+  "name": "shoreline-district-erlc-bot",
   "version": "1.0.0",
   "description": "Shoreline District ER:LC community bot for department operations, moderation, applications, and support tickets.",
   "main": "src/index.js",
