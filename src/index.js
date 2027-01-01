@@ -99,7 +99,7 @@ client.on(Events.GuildMemberAdd, async member => {
         "We're glad to have you here. Please review the server information and follow the community rules.",
         "",
         "If you need assistance, open a ticket and a staff member will help you."
-      ].join("\\n"))
+      ].join("\n"))
       .setThumbnail(member.user.displayAvatarURL({ size: 256 }))
       .setFooter({ text: "Shoreline District • Community Welcome" })
       .setTimestamp();
