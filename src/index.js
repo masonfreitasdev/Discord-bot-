@@ -16,7 +16,7 @@ if (!TOKEN) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers]
 });
 
 client.commands = new Collection();
@@ -66,6 +66,52 @@ if (fs.existsSync(commandsPath)) {
   }
 }
 
+
+// Shoreline District automatic welcome and member role assignment.
+const WELCOME_CHANNEL_ID = "1588199255896629401";
+const MEMBER_ROLE_ID = "1588201086114734141";
+
+client.on(Events.GuildMemberAdd, async member => {
+  try {
+    const role = await member.guild.roles.fetch(MEMBER_ROLE_ID);
+    if (!role) {
+      console.error("Welcome role not found. Check MEMBER_ROLE_ID:", MEMBER_ROLE_ID);
+    } else {
+      await member.roles.add(role, "Automatic Shoreline District member welcome role");
+    }
+  } catch (error) {
+    console.error("Could not assign the automatic welcome role. Check Manage Roles permission and role hierarchy:", error);
+  }
+
+  try {
+    const welcomeChannel = await member.guild.channels.fetch(WELCOME_CHANNEL_ID);
+    if (!welcomeChannel || !welcomeChannel.isTextBased()) {
+      console.error("Welcome channel not found or is not a text channel:", WELCOME_CHANNEL_ID);
+      return;
+    }
+
+    const welcomeEmbed = new (require("discord.js").EmbedBuilder)()
+      .setColor(0x172B43)
+      .setTitle("WELCOME TO SHORELINE DISTRICT")
+      .setDescription([
+        "━━━━━━━━━━━━━━━━━━━━━━━━",
+        `Welcome ${member}!`,
+        "We're glad to have you here. Please review the server information and follow the community rules.",
+        "",
+        "If you need assistance, open a ticket and a staff member will help you."
+      ].join("\\n"))
+      .setThumbnail(member.user.displayAvatarURL({ size: 256 }))
+      .setFooter({ text: "Shoreline District • Community Welcome" })
+      .setTimestamp();
+
+    await welcomeChannel.send({
+      embeds: [welcomeEmbed],
+      allowedMentions: { users: [member.id], parse: [] }
+    });
+  } catch (error) {
+    console.error("Could not post the welcome message. Check View Channel and Send Messages permissions:", error);
+  }
+});
 
 // Anti-ping enforcement for the configured protected role.
 client.on(Events.MessageCreate, async message => {
