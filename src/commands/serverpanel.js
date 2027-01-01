@@ -1,7 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } = require("discord.js");
 
 const CHANNELS = {
-  tickets: "1588199621199528007",
+  announcements: "1588199621199528007",
   sessions: "1588199432560709783",
   departmentHub: "1588219084674437354"
 };
@@ -33,7 +33,7 @@ module.exports = {
         {
           name: "🎫 TICKETS & SUPPORT",
           value: [
-            `**Ticket Center:** ${channel(CHANNELS.tickets)}`,
+            "**Ticket Center:** Vacant",
             "**Support:** Vacant"
           ].join("\n"),
           inline: true
@@ -61,7 +61,7 @@ module.exports = {
         {
           name: "📢 SERVER INFORMATION",
           value: [
-            "**Announcements:** Vacant",
+            `**Announcements:** ${channel(CHANNELS.announcements)}`,
             "**Need help?** Open a ticket or contact an available staff member."
           ].join("\n"),
           inline: false
