@@ -5,18 +5,25 @@ const DASHBOARD_URL = "https://masonfreitasdev.github.io/shoreline-district-dash
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("dashboard")
-    .setDescription("Open the Shoreline District management dashboard."),
+    .setDescription("Post the public Shoreline District management dashboard link."),
 
   async execute(interaction) {
     const embed = new EmbedBuilder()
-      .setColor(0x0B1F3A)
-      .setTitle("SHORELINE DISTRICT | MANAGEMENT")
-      .setDescription("Access the Shoreline District dashboard using the button below.")
-      .addFields(
-        { name: "Dashboard", value: "[Open the management website](" + DASHBOARD_URL + ")" },
-        { name: "Access", value: "Sign in through the dashboard if prompted. Only use authorized account access." }
-      )
-      .setFooter({ text: "Shoreline District • Management Portal" })
+      .setColor(0x172B43)
+      .setTitle("SHORELINE DISTRICT")
+      .setDescription([
+        "━━━━━━━━━━━━━━━━━━━━━━━━",
+        "**MANAGEMENT DASHBOARD**",
+        "Open the official Shoreline District management portal using the link below.",
+        "",
+        "Use authorized account access when signing in."
+      ].join("\n"))
+      .addFields({
+        name: "🌐 DASHBOARD",
+        value: `[Open the Shoreline District Dashboard](${DASHBOARD_URL})`,
+        inline: false
+      })
+      .setFooter({ text: "Shoreline District • Official Management Portal" })
       .setTimestamp();
 
     const row = new ActionRowBuilder().addComponents(
@@ -26,6 +33,6 @@ module.exports = {
         .setURL(DASHBOARD_URL)
     );
 
-    return interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+    return interaction.reply({ embeds: [embed], components: [row], allowedMentions: { parse: [] } });
   }
 };
