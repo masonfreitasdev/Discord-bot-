@@ -38,7 +38,8 @@ const commands = [
   new SlashCommandBuilder().setName("antiping").setDescription("Configure anti-ping protection for an owner role.").addRoleOption(o=>o.setName("role").setDescription("Role whose members are protected from pings").setRequired(true)),
   new SlashCommandBuilder().setName("announce").setDescription("Publish an official server announcement.").addStringOption(o=>o.setName("title").setDescription("Announcement title").setRequired(true).setMaxLength(256)).addStringOption(o=>o.setName("message").setDescription("Announcement text").setRequired(true).setMaxLength(4000)).addChannelOption(o=>o.setName("channel").setDescription("Target channel; defaults to this channel")),
   new SlashCommandBuilder().setName("userinfo").setDescription("View useful member and server information.").addUserOption(o=>o.setName("user").setDescription("Member to inspect")),
-  new SlashCommandBuilder().setName("help").setDescription("Show the available bot commands and their purpose.")
+  new SlashCommandBuilder().setName("help").setDescription("Show the available bot commands and their purpose."),
+  new SlashCommandBuilder().setName("dashboard").setDescription("Open the Shoreline District management dashboard.")
 ].map(c=>c.toJSON());
 
 if (!process.env.DISCORD_TOKEN || !process.env.CLIENT_ID) {
