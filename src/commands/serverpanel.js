@@ -1,21 +1,18 @@
 const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } = require("discord.js");
 
-// Shoreline District channel configuration supplied by the server owner.
 const CHANNELS = {
   tickets: "1588199621199528007",
   sessions: "1588199432560709783",
-  departments: "1588219084674437354"
+  departmentHub: "1588219084674437354"
 };
 
-function channelMention(guild, id) {
-  const channel = guild.channels.cache.get(id);
-  return channel ? `<#${id}>` : `< #${id} > (channel unavailable to bot)`;
-}
+const DASHBOARD_URL = "https://masonfreitasdev.github.io/shoreline-district-dashboard/";
+const channel = id => `<#${id}>`;
 
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("serverpanel")
-    .setDescription("Post the Shoreline District server navigation panel.")
+    .setDescription("Post the complete Shoreline District server directory.")
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 
   async execute(interaction) {
@@ -28,39 +25,50 @@ module.exports = {
       .setTitle("SHORELINE DISTRICT")
       .setDescription([
         "━━━━━━━━━━━━━━━━━━━━━━━━",
-        "**SERVER NAVIGATION & OPERATIONS**",
-        "Use the directory below to access the main areas of Shoreline District.",
-        "",
-        "A clear channel directory for community support, roleplay sessions, and department operations."
-      ].join("\\n"))
+        "**SERVER NAVIGATION & INFORMATION**",
+        "Use the channel links below to find the right place.",
+        "Department and channel links are listed when configured."
+      ].join("\n"))
       .addFields(
         {
           name: "🎫 TICKETS & SUPPORT",
           value: [
-            `**Ticket Center:** ${channelMention(interaction.guild, CHANNELS.tickets)}`,
-            "Open a support request, submit a concern, or contact the staff team."
-          ].join("\\n"),
+            `**Ticket Center:** ${channel(CHANNELS.tickets)}`,
+            "**Support:** Vacant"
+          ].join("\n"),
           inline: true
         },
         {
           name: "🗓️ ROLEPLAY SESSIONS",
           value: [
-            `**Session Channel:** ${channelMention(interaction.guild, CHANNELS.sessions)}`,
-            "View session announcements, schedules, and hosting information."
-          ].join("\\n"),
+            `**Sessions:** ${channel(CHANNELS.sessions)}`,
+            "Check the session channel for announcements, schedules, and host information."
+          ].join("\n"),
           inline: true
         },
         {
-          name: "🏛️ DEPARTMENTS",
+          name: "🏛️ DEPARTMENT DIRECTORY",
           value: [
-            `**Department Directory:** ${channelMention(interaction.guild, CHANNELS.departments)}`,
-            "Find department information, leadership updates, and operational resources."
-          ].join("\\n"),
+            `**Department Hub:** ${channel(CHANNELS.departmentHub)}`,
+            "**Law Enforcement:** Vacant",
+            "**Fire & Rescue:** Vacant",
+            "**Emergency Medical Services:** Vacant",
+            "**Civilian Operations:** Vacant",
+            "**Communications:** Vacant"
+          ].join("\n"),
           inline: false
         },
         {
-          name: "🌐 COMMAND DASHBOARD",
-          value: "[Open the Shoreline District Dashboard](https://masonfreitasdev.github.io/shoreline-district-dashboard/)",
+          name: "📢 SERVER INFORMATION",
+          value: [
+            "**Announcements:** Vacant",
+            "**Need help?** Open a ticket or contact an available staff member."
+          ].join("\n"),
+          inline: false
+        },
+        {
+          name: "🌐 MANAGEMENT DASHBOARD",
+          value: `[Open the Shoreline District Dashboard](${DASHBOARD_URL})`,
           inline: false
         }
       )
