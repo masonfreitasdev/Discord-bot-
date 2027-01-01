@@ -57,6 +57,11 @@ module.exports = {
             "Find department information, leadership updates, and operational resources."
           ].join("\\n"),
           inline: false
+        },
+        {
+          name: "🌐 COMMAND DASHBOARD",
+          value: "[Open the Shoreline District Dashboard](https://masonfreitasdev.github.io/shoreline-district-dashboard/)",
+          inline: false
         }
       )
       .setFooter({ text: "Shoreline District • Official Server Directory" })
