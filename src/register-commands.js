@@ -39,6 +39,7 @@ const commands = [
   new SlashCommandBuilder().setName("announce").setDescription("Publish an official server announcement.").addStringOption(o=>o.setName("title").setDescription("Announcement title").setRequired(true).setMaxLength(256)).addStringOption(o=>o.setName("message").setDescription("Announcement text").setRequired(true).setMaxLength(4000)).addChannelOption(o=>o.setName("channel").setDescription("Target channel; defaults to this channel")),
   new SlashCommandBuilder().setName("userinfo").setDescription("View useful member and server information.").addUserOption(o=>o.setName("user").setDescription("Member to inspect")),
   new SlashCommandBuilder().setName("help").setDescription("Show the available bot commands and their purpose."),
+  new SlashCommandBuilder().setName("welcome").setDescription("Post or resend a member welcome message.").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).addUserOption(o=>o.setName("member").setDescription("Member to welcome").setRequired(true)),
   new SlashCommandBuilder().setName("serverpanel").setDescription("Post the Shoreline District server navigation panel.").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
 ].map(c=>c.toJSON());
 
